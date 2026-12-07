@@ -4,7 +4,7 @@ Gym program and weight tracker for the Australian underwater rugby team's road t
 
 - Static site for **GitHub Pages**. No build step, no server.
 - **Offline-first**: everything saves on the phone instantly and syncs to **Supabase** when signed in and online.
-- Sign-in with an **emailed 6-digit code**. Each player only ever sees their own data (row-level security).
+- **Sign in with Google**. Each player only ever sees their own data (row-level security).
 - Exercise guides: short technique cues for every exercise.
 
 ## Files
@@ -29,18 +29,14 @@ Gym program and weight tracker for the Australian underwater rugby team's road t
 ### 2. Supabase
 1. Create a project (free plan). Region: **Sydney** is closest to the team.
 2. **SQL Editor → New query**, paste `supabase/schema.sql`, **Run**.
-3. **Authentication → Sign In / Providers → Email**: enabled (default).
-4. **Authentication → URL Configuration**: set **Site URL** to your Pages URL, and add the same URL under **Redirect URLs**.
-5. **Authentication → Emails → Magic Link** template: add the code so players can type it in the app, for example:
-   ```html
-   <h2>Your sign-in code</h2>
-   <p>Enter this code in the app: <strong>{{ .Token }}</strong></p>
-   <p>Or tap this link on the phone you use for the app: <a href="{{ .ConfirmationURL }}">Sign in</a></p>
-   ```
-   Typing the code is the reliable option. On iPhone the link can open in a different browser from the one the app runs in.
+3. **Google Cloud** (console.cloud.google.com): create a project, then **Google Auth Platform**:
+   - **Branding**: app name, support email; **Audience**: External, then **Publish app** so any Google account can sign in.
+   - **Clients → Create client → Web application**:
+     - Authorized JavaScript origins: `https://<user>.github.io`
+     - Authorized redirect URIs: `https://<project-ref>.supabase.co/auth/v1/callback`
+4. **Supabase → Authentication → Sign In / Providers → Google**: enable, paste the Client ID and Client secret, save.
+5. **Authentication → URL Configuration**: **Site URL** = your Pages URL, and add `https://<user>.github.io/<repo>/**` under **Redirect URLs**.
 6. **Project Settings → API**: copy the **Project URL** and the **anon public** key into `config.js`. Commit and push.
-
-Supabase's built-in email sender only allows a small number of emails per hour. If many teammates sign in on the same day, set up custom SMTP (**Authentication → Emails → SMTP Settings**), for example with a free Resend or Brevo account.
 
 Supabase pauses free projects after a long period without activity. Regular use during the season keeps it awake. If it pauses, restore it from the dashboard: the data is kept, and the app keeps working on the phone in the meantime.
 

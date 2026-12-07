@@ -232,7 +232,6 @@ function adoptUser(user) {
   persist(); emit(); sync();
 }
 
-// ---------- Auth (email one-time code; the link in the email also works) ----------
 export async function initCloud() {
   if (!store.cloudEnabled) { setStatus('unconfigured'); return; }
   store.client = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, {
@@ -248,12 +247,12 @@ export async function initCloud() {
   window.addEventListener('offline', () => setStatus('offline'));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(); });
 }
-export async function sendCode(email) {
-  const { error } = await store.client.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } });
-  if (error) throw error;
-}
-export async function verifyCode(email, token) {
-  const { error } = await store.client.auth.verifyOtp({ email, token, type: 'email' });
+// ---------- Auth: Sign in with Google (redirects to Google and back) ----------
+export async function signInWithGoogle() {
+  const { error } = await store.client.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } },
+  });
   if (error) throw error;
 }
 export async function signOut() {

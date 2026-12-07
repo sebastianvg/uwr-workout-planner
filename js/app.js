@@ -1,6 +1,6 @@
 // App UI. Plain ES module, no build step.
 import { D0, PH, PHASES, PH_INFO, DEF_PROG, EQ, CAT, LD, LIFTS, BASE_EX, WODS, PROTO, CUES } from './data.js';
-import { store, fresh, onStoreChange, saveSettings, putLog, delLog, putTest, delTest, eraseAll, importBackup, exportBackup, initCloud, sendCode, verifyCode, signOut, sync } from './store.js';
+import { store, fresh, onStoreChange, saveSettings, putLog, delLog, putTest, delTest, eraseAll, importBackup, exportBackup, initCloud, signInWithGoogle, signOut, sync } from './store.js';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -167,15 +167,14 @@ ro=new ResizeObserver(draw);ro.observe(svg)}
 }
 
 /* ---------- Settings ---------- */
-let auth={step:'email',email:'',busy:false,msg:''};
+let auth={busy:false,msg:''};
 const ago=iso=>{if(!iso)return'';const m=Math.round((Date.now()-new Date(iso))/6e4);return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago'};
 function syncLine(){const n=S.outbox?S.outbox.length:0;switch(store.status){case'synced':return`Saved to the cloud · ${ago(S.lastSync)}`;case'syncing':return'Syncing…';case'offline':return n?`Offline · ${n} change${n>1?'s':''} will sync when you're back online`:'Offline · everything is saved on this phone';case'error':return`Couldn't sync: ${esc(store.error)}. Your data is safe on this phone.`;default:return''}}
 function accountHtml(){
 if(demo)return'<p class="mute">Not available in demo mode.</p>';
 if(store.status==='unconfigured')return'<p class="mute">Cloud backup isn\'t set up for this app yet. Your data is saved on this phone only.</p>';
 if(store.user)return`<p style="margin:4px 0">Signed in as <b>${esc(store.user.email||'')}</b></p><p class="small mute" style="margin:0 0 8px">${syncLine()}</p><div class="row"><button class="btn ghost" data-a="syncnow">Sync now</button><button class="btn" data-a="signout">Sign out</button></div>`;
-if(auth.step==='code')return`<p class="small mute" style="margin:4px 0 8px">We sent an email to <b>${esc(auth.email)}</b>. Tap the link in it on this phone, or type the code if the email has one.</p><form data-f="code" class="row"><input id="acode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456" style="width:9em" aria-label="Code from the email"><button class="btn pri" ${auth.busy?'disabled':''}>Sign in</button></form><p class="small"><a href="#" data-a="auth-back">Use a different email</a></p>${auth.msg?`<p class="small" style="color:var(--warn)">${esc(auth.msg)}</p>`:''}`;
-return`<p class="small mute" style="margin:4px 0 8px">Sign in to back up your sessions and use the app on more than one device. No password: we email you a sign-in link. Only you can see your data.</p><form data-f="email" class="row"><input id="aemail" type="email" autocomplete="email" placeholder="you@example.com" value="${esc(auth.email)}" style="flex:1;min-width:12em" aria-label="Email"><button class="btn pri" ${auth.busy?'disabled':''}>Email me a sign-in link</button></form>${auth.msg?`<p class="small" style="color:var(--warn)">${esc(auth.msg)}</p>`:''}`}
+return`<p class="small mute" style="margin:4px 0 8px">Sign in to back up your sessions and use the app on more than one device. Only you can see your data.</p><button class="btn gbtn" data-a="google" ${auth.busy?'disabled':''}><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Sign in with Google</button>${auth.msg?`<p class="small" style="color:var(--warn)">${esc(auth.msg)}</p>`:''}`}
 function renderMore(){
 let h=`<div class="wrap"><section class="sec"><h2 style="font-size:36px">Settings</h2></section>
 <section class="sec" id="acct"><h3>Account and cloud backup</h3>${accountHtml()}</section>
@@ -246,7 +245,7 @@ case'cdel':S.custom=S.custom.filter(e=>e.id!==v);save();render();break;
 case'export':doExport();break;
 case'syncnow':sync();toast('Syncing…');break;
 case'signout':signOut().then(()=>toast('Signed out'));break;
-case'auth-back':auth={step:'email',email:auth.email,busy:false,msg:''};render();break;
+case'google':auth.busy=true;auth.msg='';render();signInWithGoogle().catch(e=>{auth.busy=false;auth.msg=(e&&e.message)||'Could not start Google sign-in.';render()});break;
 case'reset':confirmSheet('Erase all your sessions, tests and settings on this phone?','reset2');break;
 case'reset2':if(demo){toast('Exit demo mode first');closeSheet();break}eraseAll();closeSheet();toast('Everything erased');break;
 case'imp2':if(demo){toast('Exit demo mode first');closeSheet();break}importBackup(pendingImport);closeSheet();toast('Backup restored');break;
@@ -269,10 +268,7 @@ if(t.id==='lad'){ladder=t.value;const g=$('#lguess');g.value=rm(ladder)??'';draw
 if(t.id==='imp'&&t.files[0]){const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(![1,2].includes(d.v)||!Array.isArray(d.logs))throw 0;pendingImport=d;openSheet(`<h2>Restore this backup?</h2><p>${d.logs.filter(l=>!l.deleted).length} sessions and ${d.tests.filter(t=>!t.deleted).length} tests. They are added to what you have now, and your plan settings are replaced.</p><div class="row"><button class="btn pri" data-a="imp2">Restore</button><button class="btn" data-a="close">Cancel</button></div>`)}catch(e){toast('That file is not a backup from this app')}};r.readAsText(t.files[0]);t.value=''}
 });
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
-document.addEventListener('submit',async ev=>{const f=ev.target.dataset.f;if(!f)return;ev.preventDefault();auth.msg='';
-try{if(f==='email'){const em=$('#aemail').value.trim();if(!/^\S+@\S+\.\S+$/.test(em)){auth.msg='Check the email address.';render();return}auth.email=em;auth.busy=true;render();await sendCode(em);auth.step='code'}
-else if(f==='code'){const c=$('#acode').value.trim();if(!c){return}auth.busy=true;render();await verifyCode(auth.email,c);auth={step:'email',email:'',busy:false,msg:''};toast('Signed in. Syncing your data…')}}
-catch(e){auth.msg=(e&&e.message)||'Something went wrong. Try again.'}auth.busy=false;render()});
+
 $('#guide').addEventListener('click',e=>{if(e.target.id==='guide')$('#guide').classList.remove('on')});
 function openGuide(id){const e=ex(id),c=CUES[id];if(!e||!c)return;$('#guideIn').innerHTML=`<div class="shead"><div><h2>${esc(e.n)}</h2><div class="mute small">${CAT[e.c]}${LD[e.ld]?' · weight is '+LD[e.ld]:''}</div></div><button class="ibtn" data-a="close-guide" aria-label="Close">✕</button></div><h3 style="margin:4px 0 0">Key points</h3><ol class="cues">${c.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`;$('#guide').classList.add('on');$('#guideIn').scrollTop=0}
 function doExport(){const txt=demo?JSON.stringify(S):exportBackup(),name='wc27-gym-backup-'+ymd(today())+'.json';
