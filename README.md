@@ -47,11 +47,10 @@ Supabase's built-in email sender only allows a small number of emails per hour. 
 
 Supabase pauses free projects after a long period without activity. Regular use during the season keeps it awake. If it pauses, restore it from the dashboard: the data is kept, and the app keeps working on the phone in the meantime.
 
-### 3. Match the GIFs
-1. Open `https://<user>.github.io/<repo>/#gifs` (teammates never see this screen).
-2. For each exercise the app suggests an ExerciseDB GIF found by name. Tap **Correct**, look at the **Next suggestion**, change the search words, or choose **No good GIF**.
-3. Progress is saved in your browser, so you can stop and continue later.
-4. **Download gif-map.json**, replace the file in the repo, commit and push.
+### 3. Approve the GIFs
+1. Make yourself admin (see the end of `supabase/schema.sql`), then sign in to the app.
+2. **Settings → Admin → Review exercise GIFs** (or open `#gifs`). Every exercise shows a suggested ExerciseDB GIF.
+3. Tap **✓** if it's right, **✗ Next** for another option, or **None fit** to keep the photos. Each answer is saved to Supabase and goes live for everyone straight away.
 
 Exercises without a GIF keep the photos (if any) and the technique cues. If ExerciseDB is unreachable, the guide falls back to the photos.
 

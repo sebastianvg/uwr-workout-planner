@@ -1,7 +1,8 @@
 // App UI. Plain ES module, no build step.
 import { D0, PH, PHASES, PH_INFO, DEF_PROG, EQ, CAT, LD, LIFTS, BASE_EX, WODS, PROTO, CUES, IMG } from './data.js';
 import { store, fresh, onStoreChange, saveSettings, putLog, delLog, putTest, delTest, eraseAll, importBackup, exportBackup, initCloud, sendCode, verifyCode, signOut, sync } from './store.js';
-import { loadGifMap, gifFor, createReview } from './gifs.js';
+import { loadGifMap, gifFor, createReview, isAdmin } from './gifs.js';
+let admin=false,reviewOn=false;
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -179,7 +180,7 @@ if(auth.step==='code')return`<p class="small mute" style="margin:4px 0 8px">We s
 return`<p class="small mute" style="margin:4px 0 8px">Sign in to back up your sessions and use the app on more than one device. No password: we email you a sign-in link. Only you can see your data.</p><form data-f="email" class="row"><input id="aemail" type="email" autocomplete="email" placeholder="you@example.com" value="${esc(auth.email)}" style="flex:1;min-width:12em" aria-label="Email"><button class="btn pri" ${auth.busy?'disabled':''}>Email me a sign-in link</button></form>${auth.msg?`<p class="small" style="color:var(--warn)">${esc(auth.msg)}</p>`:''}`}
 function renderMore(){
 let h=`<div class="wrap"><section class="sec"><h2 style="font-size:36px">Settings</h2></section>
-<section class="sec" id="acct"><h3>Account and cloud backup</h3>${accountHtml()}</section>
+<section class="sec" id="acct"><h3>Account and cloud backup</h3>${accountHtml()}</section>${admin&&!demo?`<section class="sec"><h3>Admin</h3><p class="small mute" style="margin:4px 0 8px">Only you see this.</p><a class="btn gold" href="#gifs" style="display:inline-flex;align-items:center;text-decoration:none">Review exercise GIFs</a></section>`:''}
 <section class="sec"><h3>My gym has</h3><p class="small mute" style="margin:4px 0">The exercise picker only shows what you can do.</p>${EQ.map(e=>`<label class="chk"><input type="checkbox" data-eq="${e[0]}" ${S.equip.includes(e[0])?'checked':''}> ${e[1]}</label>`).join('')}</section>
 <section class="sec"><h3>1RM tests</h3><div style="margin-top:6px">${T().length?T().sort((a,b)=>a.date<b.date?1:-1).map(t=>`<div class="item"><span><b>${LIFTS.find(l=>l[0]===t.lift)[1]}</b> ${t.kg} kg<br><span class="small mute">Week ${t.wk} · ${fd(pd(t.date))}</span></span><button class="ibtn" data-a="tdel" data-v="${t.id}" aria-label="Delete test">✕</button></div>`).join(''):'<p class="mute">No tests yet.</p>'}</div><button class="btn ghost" data-a="test" style="margin-top:8px">Log a test now</button></section>
 <section class="sec"><h3>Week-by-week numbers</h3><p class="small mute" style="margin:4px 0 8px">Main lifts use sets × reps at % of 1RM. Accessories use their own sets × reps at the RPE.</p><div class="scroll"><table class="tbl"><thead><tr><th>Wk</th><th>Phase</th><th>Sets</th><th>Reps</th><th>%</th><th>RPE</th><th>Acc sets</th><th>Acc reps</th></tr></thead><tbody>${S.prog.filter(p=>p.w>0).map(p=>`<tr><td>${p.w}</td><td>${PH[p.ph][0].slice(0,6)}.</td>${['s','r','p','rpe','as','ar'].map(f=>`<td><input ${f==='rpe'?'type="text"':'type="number" inputmode="decimal"'} data-pw="${p.w}" data-pf="${f}" value="${esc(p[f])}" aria-label="Week ${p.w} ${f}"></td>`).join('')}</tr>`).join('')}</tbody></table></div><button class="btn ghost" data-a="preset" style="margin-top:8px">Reset to suggested numbers</button></section>
@@ -211,7 +212,7 @@ for(let w=1;w<=10;w++){const ph=d.prog[w].ph;d.tpl[ph].s.forEach((s,i)=>{if(skip
 return d}
 
 /* ---------- Router & events ---------- */
-function render(){if(location.hash==='#gifs'){$('#view').hidden=true;$('#review').hidden=false;document.querySelector('.tabbar').hidden=true;review.show();return}$('#view').hidden=false;$('#review').hidden=true;document.querySelector('.tabbar').hidden=false;document.querySelectorAll('.tabbar button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===tab?'page':'false'));$('#demo').hidden=!demo;
+function render(){if(location.hash==='#gifs'){if(reviewOn)return;reviewOn=true;$('#view').hidden=true;$('#review').hidden=false;document.querySelector('.tabbar').hidden=true;scrollTo(0,0);review.show();return}if(reviewOn){reviewOn=false;loadGifMap(store.client)}$('#view').hidden=false;$('#review').hidden=true;document.querySelector('.tabbar').hidden=false;document.querySelectorAll('.tabbar button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===tab?'page':'false'));$('#demo').hidden=!demo;
 ({today:renderToday,plan:renderPlan,prog:renderProgress,more:renderMore})[tab]()}
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,v=b.dataset.v;if(b.tagName==='A')ev.preventDefault();
 const sesById=id=>S.tpl[planPh].s.find(s=>s.id===id);
@@ -280,9 +281,10 @@ function doExport(){const txt=demo?JSON.stringify(S):exportBackup(),name='wc27-g
 const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast('Backup downloaded')}
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('#guide').classList.contains('on'))$('#guide').classList.remove('on');else if($('#sheet').classList.contains('on'))closeSheet()});
 
-const review=createReview({exercises:EXS,esc,mount:$('#review'),toast});
+const review=createReview({exercises:EXS,esc,mount:$('#review'),toast,getClient:()=>store.client,getUser:()=>store.user});
 window.addEventListener('hashchange',render);
 onStoreChange(()=>{if(!demo)S=store.S;const a=document.activeElement;if(a&&a.closest&&a.closest('#view')&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))return;render()});
 render();
 loadGifMap();
-initCloud().then(render);
+initCloud().then(async()=>{await loadGifMap(store.client);admin=await isAdmin(store.client,store.user);render()});
+let lastUid=null;onStoreChange(async()=>{const u=store.user&&store.user.id;if(u===lastUid)return;lastUid=u;const a=await isAdmin(store.client,store.user);if(a!==admin){admin=a;render()}});
