@@ -129,6 +129,11 @@ export function createReview({ exercises, esc, mount, toast, getClient, getUser 
     }
   }
 
+  async function undo(id) {
+    delete MAP[id]; delete draft[id];
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch { /* ignore */ }
+    if (st.admin) { const { error } = await getClient().from('gif_map').delete().eq('ex_id', id); if (error) toast('Not undone: ' + error.message); }
+  }
   async function loadAll() {
     const todo = pool().filter(e => !st.items[e.id] || st.items[e.id].err).sort((a, b) => decided(a.id) - decided(b.id));
     let i = 0;
@@ -149,7 +154,7 @@ export function createReview({ exercises, esc, mount, toast, getClient, getUser 
   function cardHtml(e) {
     const it = st.items[e.id] || { list: [], i: 0, waiting: true };
     const c = it.list[it.i], d = decided(e.id), cur = MAP[e.id];
-    const status = d ? (cur ? '<span class="pill ok">Approved</span>' : '<span class="pill">No GIF</span>') : '';
+    const status = d ? `${cur ? '<span class="pill ok">Approved</span>' : '<span class="pill">No GIF</span>'} <button class="btn ghost" data-g="undo" data-v="${e.id}" style="min-height:36px;padding:4px 12px">Undo</button>` : '';
     let body;
     if (it.waiting) body = '<div class="gq-img"><span class="mute small">Waiting in line…</span></div>';
     else if (it.loading) body = '<div class="gq-img"><span class="mute small">Looking for a match…</span></div>';
@@ -171,7 +176,7 @@ export function createReview({ exercises, esc, mount, toast, getClient, getUser 
     const shown = p.filter(e => st.filter === 'all' || (st.filter === 'todo' ? !decided(e.id) : decided(e.id)));
     mount.innerHTML = `<div class="wrap"><section class="sec"><h2 style="font-size:36px">Exercise GIFs</h2>
 <p class="mute">Tap <b>✓</b> if the GIF shows the exercise, <b>✗ Next</b> to see another option, or <b>None fit</b> to keep the photos.${st.admin ? ' Each answer goes live for the whole team straight away.' : ' You are not signed in, so your answers are saved in this browser. When you finish, tap <b>Copy my answers</b> and paste them to Claude.'}</p>
-<div class="row"><b id="gq-head"></b>${st.admin ? '' : '<button class="btn pri" data-g="copy">Copy my answers</button>'}<a class="btn ghost" href="#" data-g="leave" style="display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)">Back to app</a></div>
+<div class="row"><b id="gq-head"></b>${st.admin ? '' : '<button class="btn pri" data-g="copy">Copy my answers</button><button class="btn danger" data-g="clear">Clear all my answers</button>'}<a class="btn ghost" href="#" data-g="leave" style="display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)">Back to app</a></div>
 <div class="tabs" style="margin-top:12px">${[['todo', 'To review'], ['done', 'Decided'], ['all', 'All']].map(f => `<button data-g="f" data-v="${f[0]}" aria-pressed="${st.filter === f[0]}">${f[1]}</button>`).join('')}</div></section>
 <div class="gq-grid">${shown.map(cardHtml).join('') || '<p class="mute">All done here. The guides now show the approved GIFs.</p>'}</div></div>`;
     drawHead();
@@ -182,6 +187,13 @@ export function createReview({ exercises, esc, mount, toast, getClient, getUser 
     const g = b.dataset.g, id = b.dataset.v; if (b.tagName === 'A') ev.preventDefault();
     if (g === 'leave') { location.hash = ''; return; }
     if (g === 'f') { st.filter = id; draw(); return; }
+    if (g === 'undo') { await undo(id); toast('Undone'); if (st.filter === 'done') { const el = mount.querySelector('#gq-' + id); if (el) el.remove(); drawHead(); } else drawCard(id); return; }
+    if (g === 'clear') {
+      if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Tap again to clear'; setTimeout(() => { b.dataset.sure = ''; b.textContent = 'Clear all my answers'; }, 4000); return; }
+      Object.keys(draft).forEach(k => delete MAP[k]); draft = {};
+      try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+      toast('All your answers cleared'); st.filter = 'todo'; draw(); return;
+    }
     if (g === 'copy') {
       const ans = Object.fromEntries(Object.entries(draft).map(([k, v]) => [k, v ? v.id : null]));
       const txt = 'GIF answers: ' + JSON.stringify(ans);
@@ -199,6 +211,8 @@ export function createReview({ exercises, esc, mount, toast, getClient, getUser 
 
   return {
     async show() {
+      try { draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null') || {}; } catch { draft = {}; }
+      MAP = { ...MAP, ...draft };
       st.admin = await isAdmin(getClient(), getUser());
       draw();
       if (!st.started) { st.started = true; loadAll(); }
