@@ -53,7 +53,6 @@ button{cursor:pointer}
 </style>
 <div id="demo" hidden style="background:var(--gold);color:#2a1d00;text-align:center;padding:8px 16px;font-weight:600;font-size:14px">Demo mode: sample data, nothing is saved. <button data-a="demo-off" style="border:0;background:#2a1d00;color:#fff;border-radius:99px;padding:4px 12px;margin-left:6px">Exit demo</button></div>
 <main id="view"></main>
-<main id="review" hidden></main>
 
 <style>
 .sec{padding:22px 0 4px}
@@ -115,24 +114,11 @@ input[type=number],input[type=text],input[type=date],select{min-height:44px;bord
 .pickl button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:10px 2px;min-height:52px;align-items:center}
 .pickl button:disabled{opacity:.4}
 .guide{z-index:50}
-.flip{position:relative;aspect-ratio:3/2;border-radius:12px;overflow:hidden;background:var(--soft);margin:4px 0 12px}
-.flip img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.flip img+img{animation:flip 2.4s steps(1,end) infinite}
-@keyframes flip{0%{opacity:0}50%{opacity:1}}
-.flip .lab{position:absolute;left:8px;bottom:8px;background:#000a;color:#fff;font-size:13px;font-weight:600;padding:2px 8px;border-radius:99px}
-.flip .lab+.lab{animation:flip 2.4s steps(1,end) infinite}
-@media (prefers-reduced-motion:reduce){.flip{aspect-ratio:3/1}.flip img{width:50%}.flip img+img{left:50%;animation:none}.flip .lab+.lab{left:calc(50% + 8px);animation:none}}
 .cues{margin:0;padding-left:22px;font-size:17px}.cues li{margin:8px 0}
 .info{width:32px;height:32px;border-radius:50%;font:700 15px Barlow,sans-serif;color:var(--pool);border-color:var(--pool);flex:none}
 .prow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;border-top:1px solid var(--line)}
 .prow>button:first-child{border-top:0}
 .pickl .prow .info{width:34px;min-height:34px;height:34px;display:grid;place-items:center;padding:0;border:1px solid var(--pool);border-radius:50%;margin-right:2px}
-.gifbox{background:#fff}.gifbox img{object-fit:contain}
-.gq-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;padding-bottom:24px}
-.gq-img{background:#fff;border-radius:10px;height:220px;display:grid;place-items:center;margin-top:8px;overflow:hidden}
-.gq-img img{max-width:100%;max-height:220px;object-fit:contain}
-.gq-btns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:10px}
-.gq-btns .btn{padding:8px 6px}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-weight:600;z-index:60;display:none}
 </style>
 <style>

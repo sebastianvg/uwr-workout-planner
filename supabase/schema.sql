@@ -86,34 +86,3 @@ create policy "own logs" on public.logs for all to authenticated
 revoke all on public.settings, public.tests, public.logs from anon;
 grant select, insert, update, delete on public.settings, public.tests, public.logs to authenticated;
 
--- ---------- Exercise GIF mapping (admins write, everyone reads) ----------
-create table if not exists public.app_admins (
-  user_id uuid primary key references auth.users (id) on delete cascade
-);
-alter table public.app_admins enable row level security;
-drop policy if exists "see own admin row" on public.app_admins;
-create policy "see own admin row" on public.app_admins for select to authenticated
-  using (user_id = (select auth.uid()));
-revoke all on public.app_admins from anon;
-grant select on public.app_admins to authenticated;
-
-create table if not exists public.gif_map (
-  ex_id      text primary key,          -- our exercise id, e.g. 'sq'
-  edb_id     text,                      -- ExerciseDB exerciseId (null = no good GIF)
-  name       text,                      -- ExerciseDB exercise name
-  gif        text check (gif is null or gif like 'https://%'),
-  updated_at timestamptz not null default now()
-);
-alter table public.gif_map enable row level security;
-drop policy if exists "anyone reads gif map" on public.gif_map;
-create policy "anyone reads gif map" on public.gif_map for select to anon, authenticated using (true);
-drop policy if exists "admins write gif map" on public.gif_map;
-create policy "admins write gif map" on public.gif_map for all to authenticated
-  using (exists (select 1 from public.app_admins a where a.user_id = (select auth.uid())))
-  with check (exists (select 1 from public.app_admins a where a.user_id = (select auth.uid())));
-revoke all on public.gif_map from anon;
-grant select on public.gif_map to anon;
-grant select, insert, update, delete on public.gif_map to authenticated;
-
--- Make yourself admin (find your id in Authentication -> Users):
--- insert into public.app_admins (user_id) values ('<your-user-id>');

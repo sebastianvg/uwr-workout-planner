@@ -4,5 +4,4 @@
 window.APP_CONFIG = {
   supabaseUrl: 'https://qmefcyupahjischclaji.supabase.co',
   supabaseAnonKey: 'sb_publishable_pytqLo9trbPTW1u0Uw6Iaw_ShDoJKBx', // publishable key (public by design)
-  exerciseDbBase: 'https://oss.exercisedb.dev/api/v1',
 };

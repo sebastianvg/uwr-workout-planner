@@ -5,21 +5,18 @@ Gym program and weight tracker for the Australian underwater rugby team's road t
 - Static site for **GitHub Pages**. No build step, no server.
 - **Offline-first**: everything saves on the phone instantly and syncs to **Supabase** when signed in and online.
 - Sign-in with an **emailed 6-digit code**. Each player only ever sees their own data (row-level security).
-- Exercise guides: technique cues, public-domain start/finish photos, and live **ExerciseDB** GIFs (free API, no key) once matched.
+- Exercise guides: short technique cues for every exercise.
 
 ## Files
 
 | Path | What it is |
 |---|---|
 | `index.html` | Page markup and styles |
-| `config.js` | Supabase URL and anon key, ExerciseDB address (all public) |
+| `config.js` | Supabase URL and publishable key (both public) |
 | `js/data.js` | Plan data: phases, weekly numbers, exercises, coach workouts, cues |
 | `js/app.js` | UI |
 | `js/store.js` | Offline-first storage and Supabase sync |
-| `js/gifs.js` | ExerciseDB GIFs and the matching screen (`#gifs`) |
 | `js/vendor/supabase-2.119.2.js` | supabase-js browser build (MIT), served from the repo |
-| `gif-map.json` | Which ExerciseDB exercise matches each of ours (filled in via `#gifs`) |
-| `img/` | Start/finish photos from Free Exercise DB (public domain, Unlicense) |
 | `supabase/schema.sql` | Tables, triggers and security rules |
 
 ## Setup
@@ -47,14 +44,7 @@ Supabase's built-in email sender only allows a small number of emails per hour. 
 
 Supabase pauses free projects after a long period without activity. Regular use during the season keeps it awake. If it pauses, restore it from the dashboard: the data is kept, and the app keeps working on the phone in the meantime.
 
-### 3. Approve the GIFs
-1. Make yourself admin (see the end of `supabase/schema.sql`), then sign in to the app.
-2. **Settings → Admin → Review exercise GIFs** (or open `#gifs`). Every exercise shows a suggested ExerciseDB GIF.
-3. Tap **✓** if it's right, **✗ Next** for another option, or **None fit** to keep the photos. Each answer is saved to Supabase and goes live for everyone straight away.
-
-Exercises without a GIF keep the photos (if any) and the technique cues. If ExerciseDB is unreachable, the guide falls back to the photos.
-
-### 4. Move teammates from the Claude artifact version
+### 3. Move teammates from the Claude artifact version
 In the old app: **Settings → Export backup**. In the new app: sign in, then **Settings → Import backup**. The import adds the sessions and tests, replaces the plan settings, and uploads everything.
 
 ## How sync works

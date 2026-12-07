@@ -92,4 +92,3 @@ hlr:['Hang with your shoulders engaged.','Raise your legs to hip height or highe
 abw:['Kneel, hands on the wheel under your shoulders.','Roll out slowly with a flat back.','Only go as far as you can without your back sagging.','Pull back with your abs.'],
 suit:['One heavy dumbbell in one hand.','Walk tall with your shoulders level.','Do not lean toward or away from the weight.','Switch hands each lap.']};
 
-export const IMG=new Set(["abw", "bbc", "bor", "bp", "bxj", "calf", "dbc", "dbsp", "dbug", "dip", "dl", "fp", "frr", "fsq", "gob", "hlr", "ht", "inc", "jsq", "kext", "kflx", "lat", "lp", "lpd", "lun", "mbp", "mbs", "nor", "ote", "pal", "pc", "plk", "plyo", "pp", "psn", "rdl", "rt", "sar", "scr", "sled", "sp", "splk", "sq", "sqc", "stp", "tbd", "wab", "wch"]);
