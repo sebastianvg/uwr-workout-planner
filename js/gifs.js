@@ -147,8 +147,8 @@ export function createReview({ exercises, esc, mount, toast, getClient, getUser 
     const p = pool();
     const shown = p.filter(e => st.filter === 'all' || (st.filter === 'todo' ? !decided(e.id) : decided(e.id)));
     mount.innerHTML = `<div class="wrap"><section class="sec"><h2 style="font-size:36px">Exercise GIFs</h2>
-<p class="mute">Tap <b>✓</b> if the GIF shows the exercise, <b>✗ Next</b> to see another option, or <b>None fit</b> to keep the photos.${st.admin ? ' Each answer goes live for the whole team straight away.' : ' <b>You are not signed in as the admin</b>, so answers are only saved in this browser.'}</p>
-<div class="row"><b id="gq-head"></b><a class="btn ghost" href="#" data-g="leave" style="display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)">Back to app</a></div>
+<p class="mute">Tap <b>✓</b> if the GIF shows the exercise, <b>✗ Next</b> to see another option, or <b>None fit</b> to keep the photos.${st.admin ? ' Each answer goes live for the whole team straight away.' : ' You are not signed in, so your answers are saved in this browser. When you finish, tap <b>Copy my answers</b> and paste them to Claude.'}</p>
+<div class="row"><b id="gq-head"></b>${st.admin ? '' : '<button class="btn pri" data-g="copy">Copy my answers</button>'}<a class="btn ghost" href="#" data-g="leave" style="display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)">Back to app</a></div>
 <div class="tabs" style="margin-top:12px">${[['todo', 'To review'], ['done', 'Decided'], ['all', 'All']].map(f => `<button data-g="f" data-v="${f[0]}" aria-pressed="${st.filter === f[0]}">${f[1]}</button>`).join('')}</div></section>
 <div class="gq-grid">${shown.map(cardHtml).join('') || '<p class="mute">All done here. The guides now show the approved GIFs.</p>'}</div></div>`;
     drawHead();
@@ -159,6 +159,13 @@ export function createReview({ exercises, esc, mount, toast, getClient, getUser 
     const g = b.dataset.g, id = b.dataset.v; if (b.tagName === 'A') ev.preventDefault();
     if (g === 'leave') { location.hash = ''; return; }
     if (g === 'f') { st.filter = id; draw(); return; }
+    if (g === 'copy') {
+      const ans = Object.fromEntries(Object.entries(draft).map(([k, v]) => [k, v ? v.id : null]));
+      const txt = 'GIF answers: ' + JSON.stringify(ans);
+      try { await navigator.clipboard.writeText(txt); toast(`Copied ${Object.keys(ans).length} answers`); }
+      catch { prompt('Copy this text:', txt); }
+      return;
+    }
     const it = st.items[id];
     if (g === 'ok' && it && it.list[it.i]) { const c = it.list[it.i]; await save(id, { id: c.id, name: c.name, gif: c.gif }); toast('Approved'); hideOrRedraw(id); }
     else if (g === 'none') { await save(id, null); toast('Keeping photos and cues'); hideOrRedraw(id); }
