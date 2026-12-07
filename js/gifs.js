@@ -45,6 +45,28 @@ export async function isAdmin(client, user) {
 }
 
 const cache = new Map();
+// The free API refuses bursts, so requests go one at a time with a gap, and retry with a growing wait.
+let chain = Promise.resolve(), last = 0;
+const GAP = 900;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function throttledFetch(url) {
+  const run = async () => {
+    let wait = 3000;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const gap = last + GAP - Date.now(); if (gap > 0) await sleep(gap);
+      last = Date.now();
+      try {
+        const r = await fetch(url);
+        if (r.status === 429 || r.status >= 500) throw new Error('HTTP ' + r.status);
+        return r;
+      } catch (e) {
+        if (attempt === 3) throw e;
+        await sleep(wait); wait *= 2;
+      }
+    }
+  };
+  const p = chain.then(run, run); chain = p.catch(() => {}); return p;
+}
 const norm = x => ({
   id: x.exerciseId || x.id, name: x.name || '', gif: x.gifUrl || x.gif_url || '',
   target: [].concat(x.targetMuscles || x.target || []).join(', '),
@@ -58,14 +80,14 @@ async function search(q) {
   let lastErr = null;
   for (const u of urls) {
     try {
-      const r = await fetch(u);
+      const r = await throttledFetch(u);
       if (!r.ok) { lastErr = new Error(`HTTP ${r.status}`); continue; }
       const j = await r.json();
       const arr = (Array.isArray(j) ? j : (j.data || j.exercises || [])).map(norm).filter(x => x.id && /^https:\/\//.test(x.gif));
       if (arr.length) { cache.set(key, arr); return arr; }
     } catch (e) { lastErr = e; }
   }
-  if (lastErr && !cache.size) throw lastErr;
+  if (lastErr) throw lastErr;
   cache.set(key, []); return [];
 }
 const EQUIP_WORD = { bb: 'barbell', db: 'dumbbell', kb: 'kettlebell' };
@@ -83,7 +105,7 @@ async function candidates(e) {
   const out = [];
   for (const q of qs) {
     try { for (const c of await search(q)) if (!out.some(o => o.id === c.id)) out.push(c); } catch (err) { if (!out.length && q === qs[qs.length - 1]) throw err; }
-    if (out.length >= 6) break;
+    if (out.length >= 3) break;
   }
   return out;
 }
@@ -108,11 +130,11 @@ export function createReview({ exercises, esc, mount, toast, getClient, getUser 
   }
 
   async function loadAll() {
-    const todo = pool().filter(e => !st.items[e.id]);
+    const todo = pool().filter(e => !st.items[e.id] || st.items[e.id].err).sort((a, b) => decided(a.id) - decided(b.id));
     let i = 0;
     const worker = async () => {
       while (i < todo.length) {
-        const e = todo[i++]; const it = st.items[e.id] = { list: [], i: 0, loading: true, err: '' };
+        const e = todo[i++]; const it = st.items[e.id] = { list: [], i: 0, loading: true, err: '' }; drawCard(e.id);
         try {
           it.list = await candidates(e);
           const cur = MAP[e.id]; if (cur) { const k = it.list.findIndex(c => c.id === cur.id); if (k >= 0) it.i = k; else it.list.unshift(cur); }
@@ -120,20 +142,21 @@ export function createReview({ exercises, esc, mount, toast, getClient, getUser 
         it.loading = false; drawCard(e.id);
       }
     };
-    await Promise.all([worker(), worker(), worker(), worker()]);
+    await worker();
     draw();
   }
 
   function cardHtml(e) {
-    const it = st.items[e.id] || { loading: true, list: [], i: 0 };
+    const it = st.items[e.id] || { list: [], i: 0, waiting: true };
     const c = it.list[it.i], d = decided(e.id), cur = MAP[e.id];
     const status = d ? (cur ? '<span class="pill ok">Approved</span>' : '<span class="pill">No GIF</span>') : '';
     let body;
-    if (it.loading) body = '<div class="gq-img"><span class="mute small">Looking for a match…</span></div>';
-    else if (it.err) body = `<div class="gq-img"><span class="small" style="color:var(--warn)">Couldn't reach ExerciseDB (${esc(it.err)})</span></div>`;
+    if (it.waiting) body = '<div class="gq-img"><span class="mute small">Waiting in line…</span></div>';
+    else if (it.loading) body = '<div class="gq-img"><span class="mute small">Looking for a match…</span></div>';
+    else if (it.err) body = `<div class="gq-img"><span class="small" style="color:var(--warn);text-align:center">ExerciseDB didn't answer.<br><button class="btn" data-g="retry" data-v="${e.id}" style="margin-top:8px">Try again</button></span></div>`;
     else if (!c) body = '<div class="gq-img"><span class="mute small">No match found</span></div>';
     else body = `<div class="gq-img"><img src="${esc(c.gif)}" alt="${esc(c.name)}" loading="lazy"></div><p class="small" style="margin:6px 0 0"><b style="text-transform:capitalize">${esc(c.name)}</b><br><span class="mute">${esc(c.equip)}${c.target ? ' · ' + esc(c.target) : ''} · ${it.i + 1}/${it.list.length}</span></p>`;
-    const btns = it.loading || it.err ? '' : c
+    const btns = it.waiting || it.loading || it.err ? '' : c
       ? `<div class="gq-btns"><button class="btn pri" data-g="ok" data-v="${e.id}" aria-label="Correct">✓</button><button class="btn" data-g="no" data-v="${e.id}">✗ Next</button><button class="btn ghost" data-g="none" data-v="${e.id}">None fit</button></div>`
       : `<div class="gq-btns"><button class="btn ghost" data-g="none" data-v="${e.id}">Keep photos</button></div>`;
     return `<div class="card gq" id="gq-${e.id}"><div class="row" style="justify-content:space-between;gap:6px"><h3 style="font-size:19px">${esc(e.n)}</h3>${status}</div>${body}${btns}</div>`;
@@ -169,6 +192,7 @@ export function createReview({ exercises, esc, mount, toast, getClient, getUser 
     const it = st.items[id];
     if (g === 'ok' && it && it.list[it.i]) { const c = it.list[it.i]; await save(id, { id: c.id, name: c.name, gif: c.gif }); toast('Approved'); hideOrRedraw(id); }
     else if (g === 'none') { await save(id, null); toast('Keeping photos and cues'); hideOrRedraw(id); }
+    else if (g === 'retry') { const e = pool().find(x => x.id === id); const it2 = st.items[id] = { list: [], i: 0, loading: true, err: '' }; drawCard(id); try { it2.list = await candidates(e); } catch (err) { it2.err = err.message || String(err); } it2.loading = false; drawCard(id); return; }
     else if (g === 'no' && it) { if (it.i < it.list.length - 1) { it.i++; drawCard(id); } else { toast('No more suggestions'); it.i = 0; it.list = []; drawCard(id); } }
   });
   function hideOrRedraw(id) { if (st.filter === 'todo') { const el = mount.querySelector('#gq-' + id); if (el) el.remove(); drawHead(); } else drawCard(id); }
