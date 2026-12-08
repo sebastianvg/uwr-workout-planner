@@ -1,5 +1,7 @@
 // App UI. Plain ES module, no build step.
 import { D0, PH, PHASES, PH_INFO, DEF_PROG, EQ, CAT, LD, LIFTS, BASE_EX, WODS, PROTO, CUES } from './data.js';
+import { mountAnim, hasAnim } from './anim.js';
+let stopAnim=()=>{};
 import { store, fresh, onStoreChange, saveSettings, putLog, delLog, putTest, delTest, eraseAll, importBackup, exportBackup, initCloud, signInWithGoogle, signOut, sync } from './store.js';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -238,7 +240,7 @@ case'pcat':pick.cat=v;drawPicker();break;
 case'pickx':{const s=sesById(pick.sid);s.items.push(v);save();toast(ex(v).n+' added');drawPicker();break}
 case'close-pick':closeSheet();break;
 case'guide':openGuide(v);break;
-case'close-guide':$('#guide').classList.remove('on');break;
+case'close-guide':$('#guide').classList.remove('on');stopAnim();break;
 case'copy':{S.tpl[planPh].s=clone(S.tpl[v].s).map(s=>({...s,id:uid()}));S.tpl[planPh].n=Math.max(planPh==='tap'?2:S.tpl[v].n,2);save();render();toast('Copied from '+PH[v][0]);break}
 case'preset':S.prog=clone(DEF_PROG);save();render();toast('Suggested numbers restored');break;
 case'cnew':openCustom();break;
@@ -271,11 +273,11 @@ if(t.id==='imp'&&t.files[0]){const r=new FileReader();r.onload=()=>{try{const d=
 });
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
 
-$('#guide').addEventListener('click',e=>{if(e.target.id==='guide')$('#guide').classList.remove('on')});
-function openGuide(id){const e=ex(id),c=CUES[id];if(!e||!c)return;$('#guideIn').innerHTML=`<div class="shead"><div><h2>${esc(e.n)}</h2><div class="mute small">${CAT[e.c]}${LD[e.ld]?' · weight is '+LD[e.ld]:''}</div></div><button class="ibtn" data-a="close-guide" aria-label="Close">✕</button></div><h3 style="margin:4px 0 0">Key points</h3><ol class="cues">${c.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`;$('#guide').classList.add('on');$('#guideIn').scrollTop=0}
+$('#guide').addEventListener('click',e=>{if(e.target.id==='guide'){$('#guide').classList.remove('on');stopAnim()}});
+function openGuide(id){const e=ex(id),c=CUES[id];if(!e||!c)return;$('#guideIn').innerHTML=`<div class="shead"><div><h2>${esc(e.n)}</h2><div class="mute small">${CAT[e.c]}${LD[e.ld]?' · weight is '+LD[e.ld]:''}</div></div><button class="ibtn" data-a="close-guide" aria-label="Close">✕</button></div>${hasAnim(id)?'<svg class="anim" id="animsvg" role="img" aria-label="'+esc(e.n)+' demonstration"></svg>':''}<h3 style="margin:4px 0 0">Key points</h3><ol class="cues">${c.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`;$('#guide').classList.add('on');$('#guideIn').scrollTop=0;stopAnim();const sv=$('#animsvg');if(sv)stopAnim=mountAnim(sv,id)}
 function doExport(){const txt=demo?JSON.stringify(S):exportBackup(),name='wc27-gym-backup-'+ymd(today())+'.json';
 const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast('Backup downloaded')}
-document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('#guide').classList.contains('on'))$('#guide').classList.remove('on');else if($('#sheet').classList.contains('on'))closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('#guide').classList.contains('on')){$('#guide').classList.remove('on');stopAnim()}else if($('#sheet').classList.contains('on'))closeSheet()});
 
 onStoreChange(()=>{if(!demo)S=store.S;const a=document.activeElement;if(a&&a.closest&&a.closest('#view')&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))return;render()});
 render();
