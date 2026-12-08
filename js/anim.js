@@ -16,14 +16,16 @@ const along = (p, l, a) => [p[0] + l * Math.cos(a * Math.PI / 180), p[1] + l * M
 const ease = t => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 
 // Two-bone IK from root towards target; returns [joint, end]. Hint picks the bend side.
-function ik(root, target, l1, l2, hint) {
+function ik(root, target, l1, l2, hint, side, out, key) {
   const v = sub(target, root), d = Math.min(Math.max(len(v), Math.abs(l1 - l2) + 0.01), l1 + l2 - 0.01);
   const base = Math.atan2(v[1], v[0]);
   const a = Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))));
   const j1 = [root[0] + l1 * Math.cos(base + a), root[1] + l1 * Math.sin(base + a)];
   const j2 = [root[0] + l1 * Math.cos(base - a), root[1] + l1 * Math.sin(base - a)];
   const h = HINT[hint] || HINT.d;
-  const j = (j1[0] * h[0] + j1[1] * h[1]) >= (j2[0] * h[0] + j2[1] * h[1]) ? j1 : j2;
+  // side (+1/-1) fixes which way the joint bends; joints are hinges, so it stays the same for a whole exercise.
+  const j = side ? (side > 0 ? j1 : j2) : ((j1[0] * h[0] + j1[1] * h[1]) >= (j2[0] * h[0] + j2[1] * h[1]) ? j1 : j2);
+  if (out) out[key] = (out[key] || 0) + (j === j1 ? 1 : -1) * (l1 + l2 - d);
   const e = along(j, l2, Math.atan2(target[1] - j[1], target[0] - j[0]) * 180 / Math.PI);
   return [j, e];
 }
@@ -47,18 +49,22 @@ const backBar = J => { const u = unit(sub(J.S, J.H)), back = [u[1], -u[0]]; retu
 const frontRack = J => { const u = unit(sub(J.S, J.H)), back = [u[1], -u[0]]; return [J.S[0] - u[0] * 3 - back[0] * 10, J.S[1] - u[1] * 3 - back[1] * 10]; };
 
 // ---------- the figure ----------
-function figure(p, ex) {
+function figure(p, ex, out) {
   const A = p.A, hint = p.kh || 'f';
-  const [K, H] = ik(A, p.H, L.shin, L.thigh, hint);
+  const [K, H] = ik(A, p.H, L.shin, L.thigh, hint, p._k, out, '_k');
   const S = (() => { const u = unit(sub(p.S, H)); return [H[0] + u[0] * L.torso, H[1] + u[1] * L.torso]; })();
   const J = { A, K, H, S };
   if (ex.handsAt) { const t = ex.handsAt(J, p); p = { ...p, W: t[0], W2: t[1] || t[0] }; }
+  // Hands passing right by the shoulder travel slightly in front of the face, like a real bar path.
+  const fwd = (() => { const u = unit(sub(S, H)); return [-u[1], u[0]]; })();
+  const clear = w => { if (!w) return w; const k = Math.max(0, 1 - len(sub(w, S)) / 26); return [w[0] + fwd[0] * 20 * k * k, w[1] + fwd[1] * 20 * k * k]; };
+  p = { ...p, W: clear(p.W), W2: clear(p.W2) };
   let E, W;
-  if (p.ua !== undefined) { E = along(S, L.ua, p.ua); W = along(E, L.fa, p.fa ?? p.ua); } else[E, W] = ik(S, p.W || along(S, 66, 90), L.ua, L.fa, p.eh || 'd');
+  if (p.ua !== undefined) { E = along(S, L.ua, p.ua); W = along(E, L.fa, p.fa ?? p.ua); } else[E, W] = ik(S, p.W || along(S, 66, 90), L.ua, L.fa, p.eh || 'd', p._e, out, '_e');
   let E2 = E, W2 = W;
-  if (p.ua2 !== undefined) { E2 = along(S, L.ua, p.ua2); W2 = along(E2, L.fa, p.fa2 ?? p.ua2); } else if (p.W2)[E2, W2] = ik(S, p.W2, L.ua, L.fa, p.eh2 || p.eh || 'd');
+  if (p.ua2 !== undefined) { E2 = along(S, L.ua, p.ua2); W2 = along(E2, L.fa, p.fa2 ?? p.ua2); } else if (p.W2)[E2, W2] = ik(S, p.W2, L.ua, L.fa, p.eh2 || p.eh || 'd', p._e2, out, '_e2');
   let K2 = K, A2 = A;
-  if (p.A2)[K2, A2] = ik(H, p.A2, L.thigh, L.shin, p.kh2 || hint);
+  if (p.A2)[K2, A2] = ik(H, p.A2, L.thigh, L.shin, p.kh2 || hint, p._k2, out, '_k2');
   Object.assign(J, { E, W, E2, W2, K2, A2 });
   const foot = (a, fd) => ln(along(a, -5, fd), along(a, 17, fd), 8, C.shoe);
   const u = unit(sub(S, H)), ha = Math.atan2(u[1], u[0]) * 180 / Math.PI + (p.hd || 0);
@@ -78,7 +84,7 @@ function figure(p, ex) {
 function front(p) {
   const cx = 110, hy = p.hy ?? 104, sy = hy - 56, tilt = p.tilt || 0;
   const sl = [cx - 20, sy + tilt], sr = [cx + 20, sy - tilt];
-  const arm = (s, a, side) => { const e = along(s, L.ua, 90 - side * a), w = along(e, L.fa, 90 - side * (p.fa ?? a)); return ln(s, e, 10, C.shirtD) + ln(e, w, 9, C.skin) + (p.dbs ? db(w) : ''); };
+  const arm = (s, a, side) => { const e = along(s, L.ua, 90 + side * a), w = along(e, L.fa, 90 + side * (p.fa ?? a)); return ln(s, e, 10, C.shirtD) + ln(e, w, 9, C.skin) + (p.dbs ? db(w) : ''); };
   let legs;
   if (p.seated) legs = ln([cx - 10, hy], [cx - 26, hy - 22], 15, C.short) + ln([cx + 10, hy], [cx + 26, hy - 22], 15, C.short) + ln([cx - 26, hy - 22], [cx - 22, hy + 16], 12, C.skin) + ln([cx + 26, hy - 22], [cx + 22, hy + 16], 12, C.skin);
   else legs = ln([cx - 11, hy], [cx - 13, 194], 15, C.short) + ln([cx + 11, hy], [cx + 13, 194], 15, C.short) + ln([cx - 13, 196], [cx - 22, 196], 8, C.shoe) + ln([cx + 13, 196], [cx + 22, 196], 8, C.shoe);
@@ -105,15 +111,58 @@ function lerp(a, b, t) {
   for (const k of Object.keys(b)) if (!(k in o)) o[k] = b[k];
   return o;
 }
-function poseAt(frames, time) {
-  const T = frames.reduce((s, f) => s + f.d, 0);
-  let t = time % T;
-  for (let i = 0; i < frames.length; i++) {
-    const f = frames[i], n = frames[(i + 1) % frames.length];
-    if (t <= f.d) return f.hold ? f.p : lerp(f.p, n.p, ease(t / f.d));
-    t -= f.d;
+// Smooth motion: a curve passes through every key pose (C1-continuous cubic Hermite).
+// Speed eases to zero only where a value turns around or holds still, so movement
+// flows through the middle of a rep instead of stopping at every key pose.
+const HOLD_SCALE = 0.6;
+const num = v => typeof v === 'number';
+const pt = v => Array.isArray(v) && v.length === 2;
+function prep(ex) {
+  const frames = ex.fr;
+  if (frames._k) return frames._k;
+  const n = frames.length, P = [];
+  // Each joint bends one way for the whole exercise: a vote across key poses, weighted by how bent it is,
+  // so nearly straight poses (where either way looks the same) don't decide it.
+  const vote = {};
+  if (!ex.front) for (const f of frames) figure({ ...f.p }, ex, vote);
+  const side = {};
+  for (const k of Object.keys(vote)) side[k] = vote[k] >= 0 ? 1 : -1;
+  for (const f of frames) P.push({ fd: 0, fd2: 0, ...f.p, ...side });
+  const D = frames.map(f => Math.max(0.01, f.hold ? f.d * HOLD_SCALE : f.d));
+  const T = D.reduce((a, b) => a + b, 0);
+  const slope = (prev, cur, next, dp, dn) => {
+    const a = cur - prev, b = next - cur;
+    if (a * b <= 0) return 0;
+    const m = (next - prev) / (dp + dn), lim = 3 * Math.min(Math.abs(a) / dp, Math.abs(b) / dn);
+    return Math.sign(m) * Math.min(Math.abs(m), lim);
+  };
+  const M = P.map((cur, i) => {
+    const pv = P[(i - 1 + n) % n], nx = P[(i + 1) % n], dp = D[(i - 1 + n) % n], dn = D[i], m = {};
+    for (const k of Object.keys(cur)) {
+      const c = cur[k], a = pv[k] ?? c, b = nx[k] ?? c;
+      if (num(c) && num(a) && num(b)) m[k] = slope(a, c, b, dp, dn);
+      else if (pt(c) && pt(a) && pt(b)) m[k] = [slope(a[0], c[0], b[0], dp, dn), slope(a[1], c[1], b[1], dp, dn)];
+    }
+    return m;
+  });
+  return (frames._k = { n, P, D, M, T });
+}
+function herm(a, b, ma, mb, s, d) {
+  const s2 = s * s, s3 = s2 * s;
+  return (2 * s3 - 3 * s2 + 1) * a + (s3 - 2 * s2 + s) * d * ma + (-2 * s3 + 3 * s2) * b + (s3 - s2) * d * mb;
+}
+function poseAt(ex, time) {
+  const { n, P, D, M, T } = prep(ex);
+  let t = ((time % T) + T) % T, i = 0;
+  while (i < n - 1 && t > D[i]) { t -= D[i]; i++; }
+  const j = (i + 1) % n, a = P[i], b = P[j], ma = M[i], mb = M[j], d = D[i], s = Math.min(1, t / d), o = {};
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    const x = a[k] ?? b[k], y = b[k] ?? a[k];
+    if (num(x) && num(y)) o[k] = herm(x, y, ma[k] ?? 0, mb[k] ?? 0, s, d);
+    else if (pt(x) && pt(y)) { const u = ma[k] || [0, 0], v = mb[k] || [0, 0]; o[k] = [herm(x[0], y[0], u[0], v[0], s, d), herm(x[1], y[1], u[1], v[1], s, d)]; }
+    else o[k] = s < 0.5 ? x : y;
   }
-  return frames[0].p;
+  return o;
 }
 
 // ---------- exercises ----------
@@ -125,10 +174,10 @@ const X = {};
 X.sq = { prop: J => plate(backBar(J), 14), handsAt: J => [backBar(J)], fr: [F(P({ eh: 'b' }), 0.4, 1), F(P({ eh: 'b' }), 1.3), F(P({ H: [78, 152], S: [110, 101], eh: 'b' }), 0.25, 1), F(P({ H: [78, 152], S: [110, 101], eh: 'b' }), 1)] };
 X.fsq = { prop: J => plate(frontRack(J)), handsAt: J => [frontRack(J)], fr: [F(P({ eh: 'f' }), 0.4, 1), F(P({ eh: 'f' }), 1.3), F(P({ H: [80, 156], S: [97, 101], eh: 'f' }), 0.25, 1), F(P({ H: [80, 156], S: [97, 101], eh: 'f' }), 1)] };
 const clean = (start, catchH, catchS) => ({
-  prop: (J, p) => plate(p.rack > 0.5 ? frontRack(J) : J.W),
-  handsAt: (J, p) => [p.rack > 0.5 ? frontRack(J) : p.W],
+  prop: J => plate(J.W),
+  handsAt: (J, p) => { const r = frontRack(J), k = Math.max(0, Math.min(1, p.rack || 0)); return [p.W ? [p.W[0] + (r[0] - p.W[0]) * k, p.W[1] + (r[1] - p.W[1]) * k] : r]; },
   fr: [F(P({ ...start, rack: 0 }), 0.5, 1), F(P({ ...start, rack: 0 }), 0.7), F(P({ H: [100, 102], S: [97, 44], W: [103, 112], A: [100, 190], fd: 25, rack: 0 }), 0.35),
-    F(P({ H: catchH, S: catchS, rack: 1, eh: 'f' }), 0.3, 1), F(P({ H: catchH, S: catchS, rack: 1, eh: 'f' }), 0.8), F(P({ rack: 1, eh: 'f' }), 0.5, 1), F(P({ rack: 1, eh: 'f' }), 0.01)],
+    F(P({ H: catchH, S: catchS, rack: 1, eh: 'f' }), 0.3, 1), F(P({ H: catchH, S: catchS, rack: 1, eh: 'f' }), 0.8), F(P({ rack: 1, eh: 'f' }), 0.5, 1), F(P({ rack: 1, eh: 'f' }), 0.6), F(P({ W: [101, 112], rack: 0 }), 0.3, 1), F(P({ W: [101, 112], rack: 0 }), 0.8)],
 });
 const SETUP = { H: [64, 140], S: [114, 114], W: [112, 182] };
 X.sqc = clean(SETUP, [80, 156], [97, 101]);
@@ -197,7 +246,7 @@ X.bbc = curl(J => plate(J.W, 14));
 X.dbc = curl(J => db(J.W));
 X.ote = { vb: [0, -40, 220, 260], scene: floor(), prop: J => db(J.W), fr: [F(P({ ua: -98, fa: 112 }), 0.3, 1), F(P({ ua: -98, fa: 112 }), 1), F(P({ ua: -96, fa: -94 }), 0.3, 1), F(P({ ua: -96, fa: -94 }), 1.3)] };
 X.frr = { scene: floor(), prop: J => db(J.W), fr: [F(P({ ua: 88, fa: 86 }), 0.3, 1), F(P({ ua: 88, fa: 86 }), 1), F(P({ ua: 2, fa: 0 }), 0.3, 1), F(P({ ua: 2, fa: 0 }), 1.3)] };
-X.lat = { front: true, fr: [F({ a: 8, dbs: 1 }, 0.3, 1), F({ a: 8, dbs: 1 }, 1), F({ a: 86, fa: 80, dbs: 1 }, 0.3, 1), F({ a: 86, fa: 80, dbs: 1 }, 1.3)] };
+X.lat = { front: true, fr: [F({ a: 8, fa: 8, dbs: 1 }, 0.3, 1), F({ a: 8, fa: 8, dbs: 1 }, 1), F({ a: 86, fa: 80, dbs: 1 }, 0.3, 1), F({ a: 86, fa: 80, dbs: 1 }, 1.3)] };
 X.wpu = { vb: [0, -10, 220, 250], scene: bar(40, 170, 16) + post(44, 16, 240) + post(166, 16, 240), prop: J => ln([J.H[0] + 4, J.H[1]], [J.H[0] + 6, J.H[1] + 24], 2, C.cable) + plate([J.H[0] + 6, J.H[1] + 36], 12),
   fr: [F({ A: [92, 228], H: [100, 142], S: [101, 84], W: [104, 17], fd: 60, kh: 'b', eh: 'f' }, 0.4, 1), F({ A: [92, 228], H: [100, 142], S: [101, 84], W: [104, 17], fd: 60, kh: 'b', eh: 'f' }, 1.1),
     F({ A: [92, 188], H: [100, 100], S: [100, 42], W: [104, 17], fd: 60, kh: 'b', eh: 'f' }, 0.3, 1), F({ A: [92, 188], H: [100, 100], S: [100, 42], W: [104, 17], fd: 60, kh: 'b', eh: 'f' }, 1.2)] };
@@ -232,8 +281,8 @@ X.wab = { scene: floor(), prop: J => plate([(J.S[0] + J.H[0]) / 2 - 8, Math.min(
   fr: [F({ ...WAB, S: [64, 190], eh: 'u' }, 0.3, 1), F({ ...WAB, S: [64, 190], eh: 'u' }, 0.8), F({ ...WAB, S: [72, 158], eh: 'u' }, 0.3, 1), F({ ...WAB, S: [72, 158], eh: 'u' }, 1)] };
 const HANG = { W: [100, 18], eh: 'f', fd: 60 };
 X.ttb = { vb: [0, -10, 220, 250], scene: bar(40, 170, 16) + post(44, 16, 240) + post(166, 16, 240),
-  fr: [F({ ...HANG, A: [98, 230], H: [100, 142], S: [101, 84], kh: 'b' }, 0.3, 1), F({ ...HANG, A: [98, 230], H: [100, 142], S: [101, 84], kh: 'b' }, 1),
-    F({ ...HANG, A: [118, 24], H: [110, 128], S: [96, 79], kh: 'f', fd: -90 }, 0.3, 1), F({ ...HANG, A: [118, 24], H: [110, 128], S: [96, 79], kh: 'f', fd: -90 }, 1.1)] };
+  fr: [F({ ...HANG, A: [98, 230], H: [100, 142], S: [101, 84], kh: 'f' }, 0.3, 1), F({ ...HANG, A: [98, 230], H: [100, 142], S: [101, 84], kh: 'f' }, 1),
+    F({ ...HANG, A: [168, 160], H: [106, 136], S: [97, 79], kh: 'f', fd: 0 }, 0.45), F({ ...HANG, A: [118, 24], H: [110, 128], S: [96, 79], kh: 'f', fd: -90 }, 0.3, 1), F({ ...HANG, A: [118, 24], H: [110, 128], S: [96, 79], kh: 'f', fd: -90 }, 0.5), F({ ...HANG, A: [168, 160], H: [106, 136], S: [97, 79], kh: 'f', fd: 0 }, 0.6)] };
 X.pal = { scene: floor() + post(18, 10, 200) + ci([18, 72], 6, C.iron), prop: J => cable([18, 72], J.W) + ln([J.W[0], J.W[1] - 6], [J.W[0], J.W[1] + 6], 5, C.bar),
   fr: [F(P({ A: [110, 194], A2: [86, 194], H: [98, 106], S: [100, 48], W: [114, 74] }), 0.3, 1), F(P({ A: [110, 194], A2: [86, 194], H: [98, 106], S: [100, 48], W: [114, 74] }), 0.9),
     F(P({ A: [110, 194], A2: [86, 194], H: [98, 106], S: [100, 48], W: [164, 70] }), 0.8, 1), F(P({ A: [110, 194], A2: [86, 194], H: [98, 106], S: [100, 48], W: [164, 70] }), 0.9)] };
@@ -242,8 +291,8 @@ X.dbug = { scene: floor(), fr: [F({ ...DBUG, A2: [168, 146], W2: [66, 126] }, 0.
 const SPL = { A: [200, 194], kh: 'u', fd: -70, ua: 90, fa: 180, ua2: -90, fa2: -90 };
 X.splk = { scene: floor(), fr: [F({ ...SPL, H: [116, 176], S: [58, 162] }, 1.6), F({ ...SPL, H: [116, 168], S: [58, 162] }, 1.6)] };
 X.hlr = { vb: [0, -10, 220, 250], scene: bar(40, 170, 16) + post(44, 16, 240) + post(166, 16, 240),
-  fr: [F({ ...HANG, A: [98, 230], H: [100, 142], S: [101, 84], kh: 'b' }, 0.3, 1), F({ ...HANG, A: [98, 230], H: [100, 142], S: [101, 84], kh: 'b' }, 1),
-    F({ ...HANG, A: [190, 136], H: [104, 140], S: [96, 83], kh: 'u', fd: -90 }, 0.3, 1), F({ ...HANG, A: [190, 136], H: [104, 140], S: [96, 83], kh: 'u', fd: -90 }, 1.1)] };
+  fr: [F({ ...HANG, A: [98, 230], H: [100, 142], S: [101, 84], kh: 'f' }, 0.3, 1), F({ ...HANG, A: [98, 230], H: [100, 142], S: [101, 84], kh: 'f' }, 1),
+    F({ ...HANG, A: [190, 136], H: [104, 140], S: [96, 83], kh: 'f', fd: -90 }, 0.3, 1), F({ ...HANG, A: [190, 136], H: [104, 140], S: [96, 83], kh: 'f', fd: -90 }, 1.1)] };
 const ABW = { A: [38, 194], fd: 180, kh: 'd' };
 X.abw = { vb: [0, 0, 250, 220], scene: floor(200, 0, 250), prop: J => ci([J.W[0] + 2, 188], 11, C.iron) + ci([J.W[0] + 2, 188], 3, C.bar), handsAt: (J, p) => [[p.wx, 182]],
   fr: [F({ ...ABW, H: [84, 148], S: [132, 116], wx: 136 }, 0.3, 1), F({ ...ABW, H: [84, 148], S: [132, 116], wx: 136 }, 1.4), F({ ...ABW, H: [112, 176], S: [168, 162], wx: 230 }, 0.3, 1), F({ ...ABW, H: [112, 176], S: [168, 162], wx: 230 }, 1.2)] };
@@ -263,12 +312,12 @@ X.kbs = { scene: floor(), prop: (J, p) => kb(J.W, Math.atan2(J.W[1] - J.S[1], J.
   fr: [F(P({ W: [166, 48] }), 0.55), F({ A: [100, 194], H: [70, 110], S: [124, 90], W: [86, 150] }, 0.55)] };
 X.dbsn = { vb: [0, -40, 220, 260], scene: floor(), prop: J => db(J.W), handsAt: (J, p) => [p.W, [J.S[0] - 6, J.S[1] + 64]],
   fr: [F({ A: [100, 194], H: [70, 132], S: [122, 108], W: [114, 182] }, 0.5, 1), F({ A: [100, 194], H: [70, 132], S: [122, 108], W: [114, 182] }, 0.6), F(P({ W: [112, 70], A: [100, 190], fd: 25 }), 0.35), F(P({ H: [94, 118], S: [99, 61], W: [100, -4], eh: 'b' }), 0.3), F(P({ W: [102, -19] }), 0.5, 1), F(P({ W: [102, -19] }), 0.9)] };
-X.bxj = { vb: [0, -50, 250, 270], scene: floor(200, 0, 250) + box(150, 140, 70, 58),
+X.bxj = { fade: 1, vb: [0, -50, 250, 270], scene: floor(200, 0, 250) + box(150, 140, 70, 58),
   fr: [F(P({ W: [101, 112] }), 0.4, 1), F(P({ W: [101, 112] }), 0.5), F({ A: [100, 194], H: [80, 142], S: [114, 96], W: [70, 150] }, 0.3), F({ A: [138, 126], fd: 30, H: [134, 70], S: [140, 13], W: [162, -36], eh: 'b' }, 0.3),
-    F({ A: [176, 136], H: [160, 96], S: [184, 46], W: [214, 66] }, 0.3, 1), F({ A: [176, 136], H: [160, 96], S: [184, 46], W: [214, 66] }, 0.4), F({ A: [176, 136], H: [176, 46], S: [176, -12], W: [177, 54] }, 0.6, 1), F({ A: [176, 136], H: [176, 46], S: [176, -12], W: [177, 54] }, 0.01)] };
-X.brj = { vb: [0, -20, 260, 240], scene: floor(200, 0, 260),
+    F({ A: [176, 136], H: [160, 96], S: [184, 46], W: [214, 66] }, 0.3, 1), F({ A: [176, 136], H: [160, 96], S: [184, 46], W: [214, 66] }, 0.4), F({ A: [176, 136], H: [176, 46], S: [176, -12], W: [177, 54] }, 0.9, 1), F({ A: [176, 136], H: [176, 46], S: [176, -12], W: [177, 54] }, 0.01, 1)] };
+X.brj = { fade: 1, vb: [0, -20, 260, 240], scene: floor(200, 0, 260),
   fr: [F({ A: [60, 194], H: [60, 104], S: [60, 46], W: [61, 112] }, 0.4, 1), F({ A: [60, 194], H: [60, 104], S: [60, 46], W: [61, 112] }, 0.5), F({ A: [60, 194], H: [40, 142], S: [74, 96], W: [28, 150] }, 0.3),
-    F({ A: [120, 150], fd: -20, H: [110, 78], S: [138, 28], W: [190, 10], eh: 'b' }, 0.3), F({ A: [190, 194], H: [168, 150], S: [202, 104], W: [240, 104] }, 0.4, 1), F({ A: [190, 194], H: [168, 150], S: [202, 104], W: [240, 104] }, 0.6), F({ A: [190, 194], H: [190, 104], S: [190, 46], W: [191, 112] }, 0.3, 1), F({ A: [190, 194], H: [190, 104], S: [190, 46], W: [191, 112] }, 0.01)] };
+    F({ A: [120, 150], fd: -20, H: [110, 78], S: [138, 28], W: [190, 10], eh: 'b' }, 0.3), F({ A: [190, 194], H: [168, 150], S: [202, 104], W: [240, 104] }, 0.4, 1), F({ A: [190, 194], H: [168, 150], S: [202, 104], W: [240, 104] }, 0.6), F({ A: [190, 194], H: [190, 104], S: [190, 46], W: [191, 112] }, 0.9, 1), F({ A: [190, 194], H: [190, 104], S: [190, 46], W: [191, 112] }, 0.01, 1)] };
 X.jsq = { vb: [0, -40, 220, 260], scene: floor(),
   fr: [F({ A: [100, 194], H: [80, 152], S: [110, 102], W: [148, 108] }, 0.25, 1), F({ A: [100, 194], H: [80, 152], S: [110, 102], W: [148, 108] }, 0.3), F({ A: [100, 166], fd: 40, H: [100, 76], S: [100, 18], W: [104, 86] }, 0.3), F({ A: [100, 194], H: [86, 136], S: [106, 82], W: [140, 98] }, 0.4)] };
 const PLY = { A: [-2, 192], fd: -10, kh: 'u' };
@@ -287,6 +336,14 @@ X.spr = { scene: floor(),
 X.sled = { scene: floor() + rect(176, 170, 64, 22, C.iron) + post(184, 100, 170) + plate([210, 160], 12),
   fr: [F({ A: [64, 194], fd: -30, kh: 'f', A2: [120, 160], kh2: 'f', H: [100, 132], S: [146, 98], W: [184, 104] }, 0.45), F({ A: [120, 160], fd: 0, kh: 'f', A2: [64, 194], fd2: -30, kh2: 'f', H: [100, 132], S: [146, 98], W: [184, 104] }, 0.45)] };
 
+// Travelling moves fade out at the end of the loop and back in, instead of jumping back.
+function wrap(ex, t, body) {
+  if (!ex.fade) return body;
+  const T = prep(ex).T, u = ((t % T) + T) % T, w = 0.25;
+  const o = Math.min(1, u / w, (T - u) / w);
+  return `<g opacity="${o.toFixed(2)}">${body}</g>`;
+}
+
 export const hasAnim = id => !!X[id];
 
 // Mounts an animation into an <svg> element; returns a stop function.
@@ -295,13 +352,13 @@ export function mountAnim(svg, id) {
   const vb = ex.vb || [0, 0, 220, 220];
   svg.setAttribute('viewBox', vb.join(' '));
   const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const draw = t => { const p = poseAt(ex.fr, t); svg.innerHTML = ex.front ? front(p) : figure(p, ex); };
+  const draw = t => { const p = poseAt(ex, t); svg.innerHTML = wrap(ex, t, ex.front ? front(p) : figure(p, ex)); };
   let raf = 0, alive = true; const t0 = performance.now();
   const tick = now => { if (!alive) return; draw((now - t0) / 1000); raf = requestAnimationFrame(tick); };
-  if (reduce) { draw(ex.fr[0].d + ex.fr[1].d * 0.99); } else raf = requestAnimationFrame(tick);
+  if (reduce) { draw(0.35); } else raf = requestAnimationFrame(tick);
   return () => { alive = false; cancelAnimationFrame(raf); };
 }
 
 // For testing: draw one exercise at a given time.
-export function frameAt(id, t) { const ex = X[id]; const p = poseAt(ex.fr, t); return { vb: ex.vb || [0, 0, 220, 220], svg: ex.front ? front(p) : figure(p, ex), total: ex.fr.reduce((s, f) => s + f.d, 0) }; }
+export function frameAt(id, t) { const ex = X[id]; const p = poseAt(ex, t); return { vb: ex.vb || [0, 0, 220, 220], svg: wrap(ex, t, ex.front ? front(p) : figure(p, ex)), total: ex.fr.reduce((s, f) => s + f.d, 0) }; }
 export const ANIM_IDS = Object.keys(X);
