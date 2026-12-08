@@ -113,7 +113,9 @@ input[type=number],input[type=text],input[type=date],select{min-height:44px;bord
 .donebtn{min-height:44px;border-radius:12px;border:2px solid var(--line);background:var(--bg);padding:0 14px;font-weight:700;margin-left:auto}
 .donebtn[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#fff}
 .pickl button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:10px 2px;min-height:52px;align-items:center}
-.pickl button:disabled{opacity:.4}
+.pickl button:disabled{opacity:.55}
+.pfoot{position:sticky;bottom:calc(-20px - env(safe-area-inset-bottom,0px));display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--bg);border-top:1px solid var(--line);margin:8px -16px 0;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));z-index:2}
+.pfoot .btn{min-width:120px}
 .guide{z-index:50}
 .cues{margin:0;padding-left:22px;font-size:17px}.cues li{margin:8px 0}
 .info{width:32px;height:32px;border-radius:50%;font:700 15px Barlow,sans-serif;color:var(--pool);border-color:var(--pool);flex:none}
