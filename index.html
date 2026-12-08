@@ -2,17 +2,17 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Malaga 27 Gym Plan</title>
-<meta name="theme-color" content="#063a57">
+<meta name="theme-color" content="#d4eedb">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE everyday training tool for a national team squad, phone in hand at the gym
    IDEA a pool lane: the 18-week plan is one lane to swim, phase by phase, to Malaga
    PICTURE the season lane: 19 week cells in phase colours, filling as sessions are logged, gold ring on now
-   COLOUR deep pool-blue band, white ground, gold for "now", phases sky / deep blue / green / gold
+   COLOUR Australian green and gold in pastel tones: mint band, white ground, soft gold for "now", phases mint / sage / green / gold
    TYPE Barlow Condensed 700 + Barlow
    LAYOUT one column up to 680px with a bottom tab bar; same column centred on a laptop */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#04131d);--ink:light-dark(#0b2233,#e4f0f7);--mute:light-dark(#4b6375,#97b0c2);--line:light-dark(#d3e1ea,#1d3a4d);--soft:light-dark(#eef5f9,#0a2131);--band:light-dark(#063a57,#082a3e);--pool:light-dark(#0a6aa0,#5ab6ea);--gold:#ffc72c;--ok:light-dark(#00843d,#35c476);--warn:light-dark(#b3261e,#ff8a80);--p-test:#8aa4b5;--p-acc:#3fa9e0;--p-trf:light-dark(#0b5fa5,#3b86d6);--p-rea:light-dark(#00843d,#2fbf6f);--p-tap:#e8b400}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1813);--ink:light-dark(#15281d,#e6f2ea);--mute:light-dark(#4f6557,#9fb8a8);--line:light-dark(#d8e8dc,#233a2d);--soft:light-dark(#eef8f1,#13261c);--band:light-dark(#d4eedb,#163223);--bandink:light-dark(#13341f,#e8f5ec);--bandmute:light-dark(#46644f,#a8c9b3);--bandline:light-dark(#13341f30,#e8f5ec30);--pool:light-dark(#2f7d50,#86d3a5);--onpri:light-dark(#ffffff,#0c1813);--gold:light-dark(#f3cf5c,#f0d277);--goldsoft:light-dark(#fbefc4,#3a3214);--goldink:light-dark(#4a3a05,#f7e6a6);--ok:light-dark(#2f7d50,#86d3a5);--warn:light-dark(#b3261e,#ff8a80);--p-test:light-dark(#c2cec6,#5d6d63);--p-acc:light-dark(#a6dbb5,#5a9a6e);--p-trf:light-dark(#72c095,#4f9e73);--p-rea:light-dark(#3f9b67,#3f9b67);--p-tap:light-dark(#f3cf5c,#d9b643)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -28,30 +28,30 @@ button{cursor:pointer}
 </style></head><body>
 
 <style>
-.band{background:var(--band);color:#fff;padding:18px 0 20px}
-.band .kick{font-size:14px;color:#b9d6e8;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.band{background:var(--band);color:var(--bandink);padding:18px 0 20px}
+.band .kick{font-size:14px;color:var(--bandmute);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .wkrow{display:flex;align-items:center;gap:8px;margin-top:10px}
 .wkrow h1{font-size:clamp(38px,9vw,52px);flex:1}
-.nav{width:44px;height:44px;border-radius:50%;border:1px solid #ffffff40;background:transparent;color:#fff;font-size:22px;line-height:1}
+.nav{width:44px;height:44px;border-radius:50%;border:1px solid var(--bandline);background:transparent;color:var(--bandink);font-size:22px;line-height:1}
 .nav:disabled{opacity:.3}
-.phase{display:inline-block;font:600 14px Barlow,sans-serif;padding:3px 10px;border-radius:99px;color:#04131d;margin-top:4px}
-.obj{font-size:17px;margin:8px 0 0;color:#e8f3fa}
+.phase{display:inline-block;font:600 14px Barlow,sans-serif;padding:3px 10px;border-radius:99px;color:#15281d;margin-top:4px}
+.obj{font-size:17px;margin:8px 0 0;color:var(--bandink)}
 .rx{display:grid;grid-template-columns:repeat(auto-fit,minmax(5em,1fr));gap:10px;margin:16px 0 0}
-.rx div{border-top:1px solid #ffffff38;padding-top:6px}
+.rx div{border-top:1px solid var(--bandline);padding-top:6px}
 .rx b{display:block;font:700 clamp(26px,7vw,34px)/1 "Barlow Condensed",sans-serif;white-space:nowrap}
-.rx span{font-size:13px;color:#b9d6e8}
+.rx span{font-size:13px;color:var(--bandmute)}
 .lane{display:grid;grid-template-columns:repeat(19,minmax(0,1fr));gap:3px;margin-top:22px}
-.cell{position:relative;height:46px;border-radius:5px;background:color-mix(in srgb,var(--c) 26%,transparent);border:0;padding:0;overflow:hidden}
+.cell{position:relative;height:46px;border-radius:5px;background:color-mix(in srgb,var(--c) 30%,var(--bg));border:1px solid color-mix(in srgb,var(--c) 70%,transparent);padding:0;overflow:hidden}
 .cell i{position:absolute;left:0;right:0;bottom:0;background:var(--c);transition:height .5s}
 .cell.now{outline:3px solid var(--gold);outline-offset:1px}
-.cell.view::after{content:"";position:absolute;left:50%;top:5px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#fff}
-.lanelab{display:grid;grid-template-columns:repeat(19,minmax(0,1fr));gap:3px;margin-top:6px;font:600 13px "Barlow Condensed",sans-serif;color:#b9d6e8}
+.cell.view::after{content:"";position:absolute;left:50%;top:5px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--bandink)}
+.lanelab{display:grid;grid-template-columns:repeat(19,minmax(0,1fr));gap:3px;margin-top:6px;font:600 13px "Barlow Condensed",sans-serif;color:var(--bandmute)}
 .lanelab span{white-space:nowrap;overflow:hidden;text-overflow:clip}
 .lanelab .s{display:none}
 @media(max-width:520px){.lanelab .l{display:none}.lanelab .s{display:inline}.cell{height:38px}}
-.flag{margin-top:14px;background:var(--gold);color:#2a1d00;border-radius:10px;padding:10px 12px;font-weight:600;font-size:15px}
+.flag{margin-top:14px;background:var(--goldsoft);color:var(--goldink);border:1px solid var(--gold);border-radius:10px;padding:10px 12px;font-weight:600;font-size:15px}
 </style>
-<div id="demo" hidden style="background:var(--gold);color:#2a1d00;text-align:center;padding:8px 16px;font-weight:600;font-size:14px">Demo mode: sample data, nothing is saved. <button data-a="demo-off" style="border:0;background:#2a1d00;color:#fff;border-radius:99px;padding:4px 12px;margin-left:6px">Exit demo</button></div>
+<div id="demo" hidden style="background:var(--goldsoft);color:var(--goldink);text-align:center;padding:8px 16px;font-weight:600;font-size:14px">Demo mode: sample data, nothing is saved. <button data-a="demo-off" style="border:0;background:#2a1d00;color:#fff;border-radius:99px;padding:4px 12px;margin-left:6px">Exit demo</button></div>
 <main id="view"></main>
 
 <style>
@@ -61,13 +61,13 @@ button{cursor:pointer}
 .list{display:grid;gap:10px}
 .sess{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:14px;padding:12px}
 .sess .let{width:52px;height:52px;border-radius:12px;display:grid;place-items:center;font:700 28px "Barlow Condensed",sans-serif;background:var(--soft);color:var(--pool)}
-.sess.done .let{background:var(--ok);color:#fff}
+.sess.done .let{background:var(--ok);color:var(--onpri)}
 .sess .ex{font-size:14px;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .pill{font-size:13px;font-weight:600;padding:4px 10px;border-radius:99px;background:var(--soft);white-space:nowrap}
-.pill.ok{background:var(--ok);color:#fff}
+.pill.ok{background:var(--ok);color:var(--onpri)}
 .btn{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:8px 16px;font-weight:600}
-.btn.pri{background:var(--pool);border-color:var(--pool);color:#fff}
-.btn.gold{background:var(--gold);border-color:var(--gold);color:#2a1d00}
+.btn.pri{background:var(--pool);border-color:var(--pool);color:var(--onpri)}
+.btn.gold{background:var(--gold);border-color:var(--gold);color:#3a2d00}
 .btn.ghost{border-color:transparent;background:var(--soft)}
 .btn.danger{color:var(--warn)}
 .gbtn{display:inline-flex;align-items:center;gap:10px;background:#fff;color:#1f1f1f;border:1px solid #747775;border-radius:99px;padding:8px 18px}
@@ -77,7 +77,7 @@ button{cursor:pointer}
 .tag.coach{color:var(--pool);border-color:var(--pool)}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .seg button{min-height:44px;min-width:48px;border:0;background:transparent;padding:0 14px;font-weight:600}
-.seg button[aria-pressed=true]{background:var(--pool);color:#fff}
+.seg button[aria-pressed=true]{background:var(--pool);color:var(--onpri)}
 .tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
 .tabs button{flex:none;min-height:40px;border-radius:99px;border:1px solid var(--line);background:var(--bg);padding:0 14px;font-weight:600}
 .tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -111,7 +111,7 @@ input[type=number],input[type=text],input[type=date],select{min-height:44px;bord
 .kg{display:flex;align-items:center;gap:6px}
 .kg input{width:5.5em;text-align:center;font-weight:700}
 .donebtn{min-height:44px;border-radius:12px;border:2px solid var(--line);background:var(--bg);padding:0 14px;font-weight:700;margin-left:auto}
-.donebtn[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#fff}
+.donebtn[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:var(--onpri)}
 .pickl button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:10px 2px;min-height:52px;align-items:center}
 .pickl button:disabled{opacity:.55}
 .pfoot{position:sticky;bottom:calc(-20px - env(safe-area-inset-bottom,0px));display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--bg);border-top:1px solid var(--line);margin:8px -16px 0;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));z-index:2}
@@ -138,7 +138,7 @@ input[type=number],input[type=text],input[type=date],select{min-height:44px;bord
 .track .ln{position:absolute;top:12px;height:3px;background:var(--pool);border-radius:2px}
 .track .a,.track .b{position:absolute;top:5px;width:16px;height:16px;margin-left:-8px;border-radius:50%}
 .track .a{background:var(--bg);border:3px solid var(--p-test)}
-.track .b{background:var(--gold);border:3px solid var(--band)}
+.track .b{background:var(--gold);border:3px solid var(--ink)}
 .dumb .v{text-align:right;font-weight:700;white-space:nowrap}
 .bars .br{display:grid;grid-template-columns:3em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:14px;padding:2px 0}
 .bars .br i{display:block;height:16px;border-radius:4px;background:var(--c)}
