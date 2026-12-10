@@ -13,12 +13,12 @@ export const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-x
 
 export const fresh = () => ({
   v: 2, owner: null, settingsUpdatedAt: null,
-  equip: EQ.map(e => e[0]), prog: JSON.parse(JSON.stringify(DEF_PROG)), ratios: {}, custom: [],
+  equip: EQ.map(e => e[0]), prog: JSON.parse(JSON.stringify(DEF_PROG)), ratios: {}, maxes: {}, custom: [],
   tpl: { acc: { n: 4, s: [] }, trf: { n: 4, s: [] }, rea: { n: 4, s: [] }, tap: { n: 2, s: [] } },
   tests: [], logs: [], outbox: [], cursor: {}, lastSync: null,
 });
 
-const SETTINGS_FIELDS = ['equip', 'prog', 'ratios', 'custom', 'tpl'];
+const SETTINGS_FIELDS = ['equip', 'prog', 'ratios', 'maxes', 'custom', 'tpl'];
 
 // Upgrade data from the first version (artifact) to this one.
 function upgrade(s) {
