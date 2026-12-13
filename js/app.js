@@ -1,5 +1,5 @@
 // App UI. Plain ES module, no build step.
-import { D0, PH, PHASES, PH_INFO, DEF_PROG, EQ, CAT, LD, LIFTS, BASE_EX, WODS, PROTO, CUES } from './data.js';
+import { D0, PH, PHASES, PH_INFO, DEF_PROG, OLD_PROG, EQ, CAT, LD, LIFTS, BASE_EX, WODS, PROTO, CUES } from './data.js';
 import { mountAnim, hasAnim } from './anim.js';
 let stopAnim=()=>{};
 import { store, fresh, onStoreChange, saveSettings, putLog, delLog, putTest, delTest, eraseAll, importBackup, exportBackup, initCloud, signInWithGoogle, signOut, sync } from './store.js';
@@ -283,6 +283,9 @@ function doExport(){const txt=demo?JSON.stringify(S):exportBackup(),name='wc27-g
 const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast('Backup downloaded')}
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('#guide').classList.contains('on')){$('#guide').classList.remove('on');stopAnim()}else if($('#sheet').classList.contains('on'))closeSheet()});
 
-onStoreChange(()=>{if(!demo)S=store.S;const a=document.activeElement;if(a&&a.closest&&a.closest('#view')&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))return;render()});
+// Move anyone still on the earlier default numbers to the coach's program; customised numbers are left alone.
+function upgradeProg(){if(demo||!S.prog||S.prog.length!==OLD_PROG.length)return;if(S.prog.every((p,i)=>p.s===OLD_PROG[i][0]&&p.r===OLD_PROG[i][1]&&p.p===OLD_PROG[i][2])){S.prog=clone(DEF_PROG);save()}}
+upgradeProg();
+onStoreChange(()=>{if(!demo)S=store.S;upgradeProg();const a=document.activeElement;if(a&&a.closest&&a.closest('#view')&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))return;render()});
 render();
 initCloud().then(render);
