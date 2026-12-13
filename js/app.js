@@ -32,12 +32,16 @@ const rm=b=>{const t=T().filter(t=>t.lift===b).sort((a,b)=>a.date<b.date?-1:1);r
 const nSess=w=>w===0?1:S.tpl[P(w).ph].n;
 const sessOf=w=>w===0?[]:S.tpl[P(w).ph].s.slice(0,nSess(w));
 const doneSids=w=>w===0?(T().some(t=>t.wk===0)?['test']:[]):[...new Set(L().filter(l=>l.wk===w).map(l=>l.sid))];
+const isReps=e=>e.role==='reps';
+const lastReps=(id,before)=>{let best=null;for(const l of L()){if(before&&l.date>=before)continue;for(const it of l.items){if(it.ex===id&&it.reps>0&&(!best||l.date>best.d))best={d:l.date,r:it.reps}}}return best?best.r:null};
+// What a logged item measured: weight in kg, or reps for bodyweight exercises.
+const val=(it,e)=>isReps(e)?it.reps:it.kg;const unit=e=>isReps(e)?'reps':'kg';
 const lastKg=(id,before)=>{let best=null;for(const l of L()){if(before&&l.date>=before)continue;for(const it of l.items){if(it.ex===id&&it.kg>0&&(!best||l.date>best.d))best={d:l.date,kg:it.kg}}}return best?best.kg:null};
 const myMax=id=>(S.maxes||{})[id]||null;
 // Every weighted exercise: % of the week × your max. Main lifts use the tested 1RM (× ratio); others use the max you entered.
 const target=(e,w)=>{if(!weighted(e))return null;const pc=P(w).p/100;if(e.role==='main'&&e.base){const m=rm(e.base);return m?r25(m*ratio(e)*pc):null}const m=myMax(e.id);return m?r25(m*pc):null};
 const weighted=e=>e.ld!=='none';
-const rxText=(e,w)=>{const p=P(w),side=e.uni?' per side':'';if(e.role==='main')return `${p.s} × ${p.r}${side} @ ${p.p}%`;if(e.role==='acc')return `${p.s} × ${p.r}${side}${weighted(e)?' @ '+p.p+'%':''}`;return (e.rx||'')+(weighted(e)&&myMax(e.id)?' @ '+p.p+'%':'')};
+const rxText=(e,w)=>{const p=P(w),side=e.uni?' per side':'';if(e.role==='main')return `${p.s} × ${p.r}${side} @ ${p.p}%`;if(e.role==='acc')return `${p.s} × ${p.r}${side}${weighted(e)?' @ '+p.p+'%':''}`;if(isReps(e))return `${p.s} sets × max good reps${side}`;return (e.rx||'')+(weighted(e)&&myMax(e.id)?' @ '+p.p+'%':'')};
 const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',2200)};
 
 /* ---------- Today ---------- */
@@ -75,7 +79,7 @@ function openWorkout(sid){
 const s=sessOf(vw).find(x=>x.id===sid);if(!s)return;
 const log=L().find(l=>l.wk===vw&&l.sid===sid);
 if(log)ws={...clone(log),isNew:false,kind:s.kind};
-else ws={id:uid(),wk:vw,sid,ph:P(vw).ph,date:ymd(today()),kind:s.kind,wod:s.wod,wkg:null,items:s.kind==='wod'?[]:s.items.filter(ex).map(id=>{const e=ex(id);return{ex:id,kg:weighted(e)?(target(e,vw)??lastKg(id)??null):null,done:false}}),isNew:true};
+else ws={id:uid(),wk:vw,sid,ph:P(vw).ph,date:ymd(today()),kind:s.kind,wod:s.wod,wkg:null,items:s.kind==='wod'?[]:s.items.filter(ex).map(id=>{const e=ex(id);return{ex:id,kg:weighted(e)?(target(e,vw)??lastKg(id)??null):null,reps:null,done:false}}),isNew:true};
 drawWorkout();
 }
 function wodLoads(d){const map=[['back squat','sq'],['front squat','fsq'],['deadlift','dl'],['power clean','pc'],['bench','bp'],['push press','pp'],['push jerk','pj']];const out=[];const re=/([A-Za-z][A-Za-z ]*?)\s*(?:\(|at )(\d+(?:\.\d+)?)(?:–(\d+(?:\.\d+)?))?%/g;let m;while((m=re.exec(d))){const nm=m[1].toLowerCase(),hit=map.find(x=>nm.includes(x[0]));if(!hit)continue;const e=ex(hit[1]),b=rm(e.base);if(!b)continue;const lo=r25(b*ratio(e)*m[2]/100),hi=m[3]?r25(b*ratio(e)*m[3]/100):null;out.push(`${e.n} @ ${m[2]}${m[3]?'–'+m[3]:''}% → <b>${lo}${hi?'–'+hi:''} kg</b>`)}return out}
@@ -84,8 +88,8 @@ const s=ws,p=P(s.wk),i=sessOf(s.wk).findIndex(x=>x.id===s.sid);
 let h=`<div class="shead"><div><h2>${s.kind==='wod'?'Coach workout':'Session '+'ABCD'[i]}</h2><div class="mute small">Week ${s.wk} · ${PH[p.ph][0]}${s.isNew?'':' · logged '+fd(pd(s.date))}</div></div><button class="ibtn" data-a="close" aria-label="Close">✕</button></div>`;
 if(s.kind==='wod'){const w=WODS.find(x=>x.id===s.wod);if(!w)h+=`<p>Pick a workout for this session in My plan.</p>`;else{const L=wodLoads(w.d);h+=`<div class="card" style="margin:6px 0 14px"><h3>${esc(w.n)}</h3><p style="margin:6px 0 0;font-size:18px">${esc(w.d)}</p>${L.length?`<p class="small mute" style="margin:10px 0 0">From your 1RMs: ${L.join(' · ')}</p>`:''}</div><label class="small mute" for="wkg">Main load used (optional)</label><div class="kg" style="margin:4px 0 14px"><input id="wkg" type="number" inputmode="decimal" step="0.5" min="0" value="${s.wkg??''}" data-i="w"> kg</div>`}}
 else{if(!s.items.length)h+=`<p class="mute">This session has no exercises yet. Add some in My plan.</p>`;
-s.items.forEach((it,k)=>{const e=ex(it.ex);if(!e)return;const t=target(e,s.wk),last=lastKg(e.id,s.isNew?null:s.date);let info=esc(rxText(e,s.wk));if(t)info+=` · target <b>${t} kg</b>`;else if(e.role==='main')info+=` · <span>log your 1RM to get a target</span>`;else if(weighted(e))info+=` · <span>add your max in Settings for a target</span>`;if(weighted(e)&&last&&e.role!=='main')info+=` · last <b>${last} kg</b>`;
-h+=`<div class="wrow"><div class="t"><b style="font-size:17px">${esc(e.n)}</b>${LD[e.ld]?`<span class="tag">${LD[e.ld]}</span>`:''}${CUES[e.id]?`<button class="ibtn info" data-a="guide" data-v="${e.id}" aria-label="How to do ${esc(e.n)}" style="margin-left:auto">?</button>`:''}</div><div class="p">${info}</div><div class="row">${weighted(e)?`<div class="kg"><button class="ibtn" data-a="inc" data-v="${k}" data-d="-2.5" aria-label="Minus 2.5 kg">−</button><input type="number" inputmode="decimal" step="0.5" min="0" value="${it.kg??''}" data-i="${k}" aria-label="${esc(e.n)} weight in kg"><button class="ibtn" data-a="inc" data-v="${k}" data-d="2.5" aria-label="Plus 2.5 kg">+</button><span class="small mute">kg</span></div>`:''}<button class="donebtn" data-a="done" data-v="${k}" aria-pressed="${it.done}">${it.done?'✓ Done':'Done'}</button></div></div>`})}
+s.items.forEach((it,k)=>{const e=ex(it.ex);if(!e)return;const t=target(e,s.wk),last=lastKg(e.id,s.isNew?null:s.date);let info=esc(rxText(e,s.wk));if(t)info+=` · target <b>${t} kg</b>`;else if(e.role==='main')info+=` · <span>log your 1RM to get a target</span>`;else if(weighted(e))info+=` · <span>add your max in Settings for a target</span>`;if(weighted(e)&&last&&e.role!=='main')info+=` · last <b>${last} kg</b>`;if(isReps(e)){const lr=lastReps(e.id,s.isNew?null:s.date);if(lr)info+=` · last <b>${lr} reps</b>, try ${lr+1}`}
+h+=`<div class="wrow"><div class="t"><b style="font-size:17px">${esc(e.n)}</b>${LD[e.ld]?`<span class="tag">${LD[e.ld]}</span>`:''}${CUES[e.id]?`<button class="ibtn info" data-a="guide" data-v="${e.id}" aria-label="How to do ${esc(e.n)}" style="margin-left:auto">?</button>`:''}</div><div class="p">${info}</div><div class="row">${weighted(e)?`<div class="kg"><button class="ibtn" data-a="inc" data-v="${k}" data-d="-2.5" aria-label="Minus 2.5 kg">−</button><input type="number" inputmode="decimal" step="0.5" min="0" value="${it.kg??''}" data-i="${k}" aria-label="${esc(e.n)} weight in kg"><button class="ibtn" data-a="inc" data-v="${k}" data-d="2.5" aria-label="Plus 2.5 kg">+</button><span class="small mute">kg</span></div>`:''}${isReps(e)?`<div class="kg"><button class="ibtn" data-a="inc" data-v="${k}" data-d="-1" data-f="reps" aria-label="One rep less">−</button><input type="number" inputmode="numeric" step="1" min="0" value="${it.reps??''}" data-i="${k}" data-f="reps" aria-label="${esc(e.n)} reps per set"><button class="ibtn" data-a="inc" data-v="${k}" data-d="1" data-f="reps" aria-label="One rep more">+</button><span class="small mute">reps</span></div>`:''}<button class="donebtn" data-a="done" data-v="${k}" aria-pressed="${it.done}">${it.done?'✓ Done':'Done'}</button></div></div>`})}
 h+=`<div class="row" style="margin-top:16px"><button class="btn pri" data-a="wsave" style="flex:1">${s.isNew?'Finish session':'Save changes'}</button>${s.isNew?'':'<button class="btn danger" data-a="wdel">Delete log</button>'}</div>`;
 openSheet(h);
 }
@@ -156,19 +160,19 @@ h+=`</div></section>`;
 h+=`<section class="sec"><h3>Weekly volume</h3><p class="small mute" style="margin:4px 0 8px">Kilograms moved (sets × reps × weight) in strength and accessory work.</p><div class="bars">`;const mxw=Math.max(...byW,1);
 byW.forEach((v,w)=>{if(w>Math.max(last,0))return;h+=`<div class="br"><span class="mute">Wk ${w}</span><span><i style="width:${(v/mxw*100).toFixed(1)}%;--c:${PH[P(w).ph][1]}"></i></span><span>${v?(v/1000).toFixed(1)+' t':'–'}</span></div>`});
 h+=`</div></section>`;
-const logged=[...new Set(L().flatMap(l=>l.items.filter(i=>i.kg>0).map(i=>i.ex)))].map(ex).filter(Boolean);
-h+=`<section class="sec"><h3>Weight over time</h3>`;
-if(!logged.length)h+=`<p class="mute">Log a weighted exercise to see its trend.</p>`;else{if(!logged.find(e=>e.id===trendEx))trendEx=logged[0].id;h+=`<select id="trend" style="margin:8px 0;width:100%" aria-label="Exercise">${logged.map(e=>`<option value="${e.id}" ${e.id===trendEx?'selected':''}>${esc(e.n)}</option>`).join('')}</select><div class="fig"><svg id="tsvg" role="img" aria-label="Weight trend"></svg></div>`}
+const logged=[...new Set(L().flatMap(l=>l.items.filter(i=>i.kg>0||i.reps>0).map(i=>i.ex)))].map(ex).filter(e=>e&&val({kg:1,reps:1},e));
+h+=`<section class="sec"><h3>Weight & reps over time</h3>`;
+if(!logged.length)h+=`<p class="mute">Log a weight or reps to see the trend.</p>`;else{if(!logged.find(e=>e.id===trendEx))trendEx=logged[0].id;h+=`<select id="trend" style="margin:8px 0;width:100%" aria-label="Exercise">${logged.map(e=>`<option value="${e.id}" ${e.id===trendEx?'selected':''}>${esc(e.n)}</option>`).join('')}</select><div class="fig"><svg id="tsvg" role="img" aria-label="Trend"></svg></div>`}
 h+=`</section>`;
-const pbs=logged.map(e=>{let b=null;L().forEach(l=>l.items.forEach(i=>{if(i.ex===e.id&&i.kg>0&&(!b||i.kg>b.kg))b={kg:i.kg,d:l.date}}));return{e,b}}).sort((a,b)=>a.b.d<b.b.d?1:-1).slice(0,8);
-if(pbs.length)h+=`<section class="sec"><h3>Personal bests</h3><div>${pbs.map(p=>`<div class="item"><span>${esc(p.e.n)} <span class="small mute">· ${LD[p.e.ld]}</span></span><span><b>${p.b.kg} kg</b> <span class="small mute">${fd(pd(p.b.d))}</span></span></div>`).join('')}</div></section>`;
+const pbs=logged.map(e=>{let b=null;L().forEach(l=>l.items.forEach(i=>{const v=val(i,e);if(i.ex===e.id&&v>0&&(!b||v>b.kg))b={kg:v,d:l.date}}));return{e,b}}).filter(p=>p.b).sort((a,b)=>a.b.d<b.b.d?1:-1).slice(0,8);
+if(pbs.length)h+=`<section class="sec"><h3>Personal bests</h3><div>${pbs.map(p=>`<div class="item"><span>${esc(p.e.n)} <span class="small mute">· ${isReps(p.e)?'reps per set':LD[p.e.ld]}</span></span><span><b>${p.b.kg} ${unit(p.e)}</b> <span class="small mute">${fd(pd(p.b.d))}</span></span></div>`).join('')}</div></section>`;
 $('#view').innerHTML=h+`</div>`;
-const svg=$('#tsvg');if(ro)ro.disconnect();if(svg){const draw=()=>{const Wd=svg.clientWidth,Hd=svg.clientHeight;const pts=L().flatMap(l=>l.items.filter(i=>i.ex===trendEx&&i.kg>0).map(i=>({t:pd(l.date).getTime(),kg:i.kg,w:l.wk}))).sort((a,b)=>a.t-b.t);if(!pts.length){svg.innerHTML='';return}
+const svg=$('#tsvg');if(ro)ro.disconnect();if(svg){const draw=()=>{const Wd=svg.clientWidth,Hd=svg.clientHeight;const te=ex(trendEx);const pts=L().flatMap(l=>l.items.filter(i=>i.ex===trendEx&&val(i,te)>0).map(i=>({t:pd(l.date).getTime(),kg:val(i,te),w:l.wk}))).sort((a,b)=>a.t-b.t);if(!pts.length){svg.innerHTML='';return}
 const m={l:44,r:16,t:16,b:30},t0=pts[0].t,t1=Math.max(pts[pts.length-1].t,t0+864e5),k0=Math.min(...pts.map(p=>p.kg))*.9,k1=Math.max(...pts.map(p=>p.kg))*1.05;const X=t=>m.l+(t-t0)/(t1-t0)*(Wd-m.l-m.r),Y=k=>Hd-m.b-(k-k0)/(k1-k0)*(Hd-m.t-m.b);
 let g='';const tick=(k1-k0)/3;for(let i=0;i<=3;i++){const k=k0+tick*i;g+=`<line x1="${m.l}" x2="${Wd-m.r}" y1="${Y(k)}" y2="${Y(k)}" stroke="var(--line)"/><text x="${m.l-6}" y="${Y(k)+4}" text-anchor="end">${Math.round(k)}</text>`}
 g+=`<text x="${m.l}" y="${Hd-8}">${fd(new Date(t0))}</text><text x="${Wd-m.r}" y="${Hd-8}" text-anchor="end">${fd(new Date(t1))}</text>`;
 g+=`<polyline fill="none" stroke="var(--pool)" stroke-width="3" stroke-linejoin="round" points="${pts.map(p=>X(p.t)+','+Y(p.kg)).join(' ')}"/>`;const best=pts.reduce((a,b)=>b.kg>=a.kg?b:a);
-g+=pts.map(p=>`<circle cx="${X(p.t)}" cy="${Y(p.kg)}" r="${p===best?6:4}" fill="${p===best?'var(--gold)':'var(--pool)'}" stroke="var(--bg)" stroke-width="2"/>`).join('');g+=`<text x="${Math.min(X(best.t),Wd-60)}" y="${Math.max(Y(best.kg)-12,14)}" text-anchor="middle" style="fill:var(--ink);font-weight:700">${best.kg} kg</text>`;svg.innerHTML=g};
+g+=pts.map(p=>`<circle cx="${X(p.t)}" cy="${Y(p.kg)}" r="${p===best?6:4}" fill="${p===best?'var(--gold)':'var(--pool)'}" stroke="var(--bg)" stroke-width="2"/>`).join('');g+=`<text x="${Math.min(X(best.t),Wd-60)}" y="${Math.max(Y(best.kg)-12,14)}" text-anchor="middle" style="fill:var(--ink);font-weight:700">${best.kg} ${unit(te)}</text>`;svg.innerHTML=g};
 ro=new ResizeObserver(draw);ro.observe(svg)}
 }
 
@@ -196,7 +200,7 @@ $('#view').innerHTML=h;
 }
 function openCustom(){openSheet(`<div class="shead"><h2>New exercise</h2><button class="ibtn" data-a="close" aria-label="Close">✕</button></div>
 <label class="small mute" for="cn">Name</label><input id="cn" type="text" style="width:100%;margin-bottom:10px">
-<div class="row"><div><label class="small mute" for="cc">Category</label><br><select id="cc">${Object.entries(CAT).map(c=>`<option value="${c[0]}">${c[1]}</option>`).join('')}</select></div><div><label class="small mute" for="cr">How it's prescribed</label><br><select id="cr"><option value="acc">% of my own max (accessory)</option><option value="main">% of a tested 1RM</option><option value="pow">Fixed sets × reps, tick only</option></select></div></div>
+<div class="row"><div><label class="small mute" for="cc">Category</label><br><select id="cc">${Object.entries(CAT).map(c=>`<option value="${c[0]}">${c[1]}</option>`).join('')}</select></div><div><label class="small mute" for="cr">How it's prescribed</label><br><select id="cr"><option value="acc">% of my own max (accessory)</option><option value="main">% of a tested 1RM</option><option value="reps">Count reps (bodyweight)</option><option value="pow">Fixed sets × reps, tick only</option></select></div></div>
 <div class="row" style="margin-top:10px"><div><label class="small mute" for="cl">Weight is</label><br><select id="cl">${Object.entries(LD).map(l=>`<option value="${l[0]}">${l[1]||'no weight'}</option>`).join('')}</select></div><div><label class="small mute" for="cb">Based on</label><br><select id="cb">${LIFTS.map(l=>`<option value="${l[0]}">${l[1]}</option>`).join('')}</select></div><div><label class="small mute" for="crt">Ratio</label><br><input id="crt" type="number" step="0.05" value="1" style="width:5em"></div></div>
 <label class="small mute" for="crx" style="display:block;margin-top:10px">Sets × reps (tick-only exercises)</label><input id="crx" type="text" placeholder="e.g. 4 × 6" style="width:100%">
 <label class="chk"><input type="checkbox" id="cu"> One side at a time (per arm / per leg)</label>
@@ -212,7 +216,7 @@ d.tpl.rea=clone(d.tpl.trf);d.tpl.tap={n:2,s:[T(['sq','bp','pal']),T(['pc','pp','
 const base={sq:100,bp:80,pp:70,pc:75,dl:130},gain={sq:10,bp:5,pp:5,pc:7.5,dl:12.5};
 LIFTS.forEach(l=>{d.tests.push({id:uid(),lift:l[0],kg:base[l[0]],wk:0,date:'2026-12-30'});d.tests.push({id:uid(),lift:l[0],kg:base[l[0]]+gain[l[0]],wk:9,date:'2027-03-03'})});
 const skip=new Set(['3-3','6-2','8-4']);let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
-for(let w=1;w<=10;w++){const ph=d.prog[w].ph;d.tpl[ph].s.forEach((s,i)=>{if(skip.has(w+'-'+(i+1)))return;const p=d.prog[w];const date=ymd(addD(D0,w*7+i*2));d.logs.push({id:uid(),wk:w,sid:s.id,ph,date,wod:s.wod,wkg:s.kind==='wod'?82.5:null,items:s.items.map(id=>{const e=BASE_EX.find(x=>x.id===id);let kg=null;if(e.role==='main'){const b=base[e.base]+(w>=9?gain[e.base]:gain[e.base]*w/9*.6);kg=r25(b*(e.r||1)*p.p/100)}else if(weighted(e))kg=r25({bor:50,dbss:16,wpu:5,inc:22,lun:16,dbsp:18,rt:10}[id]*(1+w*.03+rnd()*.04))||null;return{ex:id,kg,done:true}})})})}
+for(let w=1;w<=10;w++){const ph=d.prog[w].ph;d.tpl[ph].s.forEach((s,i)=>{if(skip.has(w+'-'+(i+1)))return;const p=d.prog[w];const date=ymd(addD(D0,w*7+i*2));d.logs.push({id:uid(),wk:w,sid:s.id,ph,date,wod:s.wod,wkg:s.kind==='wod'?82.5:null,items:s.items.map(id=>{const e=BASE_EX.find(x=>x.id===id);let kg=null;if(e.role==='main'){const b=base[e.base]+(w>=9?gain[e.base]:gain[e.base]*w/9*.6);kg=r25(b*(e.r||1)*p.p/100)}else if(weighted(e))kg=r25({bor:50,dbss:16,wpu:5,inc:22,lun:16,dbsp:18,rt:10}[id]*(1+w*.03+rnd()*.04))||null;return{ex:id,kg,reps:isReps(e)?Math.round(({pu:6,bdip:10,pup:18,nor:4,ttb:8,hlr:10,vup:12,abw:8,dbug:10}[id]||8)*(1+w*.03+rnd()*.06)):null,done:true}})})})}
 return d}
 
 /* ---------- Router & events ---------- */
@@ -227,7 +231,7 @@ case'goplan':planPh=v;tab='plan';scrollTo(0,0);render();break;
 case'open':openWorkout(v);break;
 case'test':openTest();break;
 case'close':closeSheet();break;
-case'inc':{const it=ws.items[+v];it.kg=Math.max(0,(it.kg||0)+parseFloat(b.dataset.d));const inp=document.querySelector(`[data-i="${v}"]`);if(inp)inp.value=it.kg;break}
+case'inc':{const it=ws.items[+v],f=b.dataset.f||'kg';if(f==='reps'&&it.reps==null){const e=ex(it.ex);it.reps=(lastReps(it.ex)||0)+(+b.dataset.d>0?1:0)}else it[f]=Math.max(0,(it[f]||0)+parseFloat(b.dataset.d));const inp=document.querySelector(`[data-i="${v}"]`);if(inp)inp.value=it[f];break}
 case'done':{const it=ws.items[+v];it.done=!it.done;b.setAttribute('aria-pressed',it.done);b.textContent=it.done?'✓ Done':'Done';break}
 case'wsave':{const{isNew,kind,...log}=ws;if(demo){const i=S.logs.findIndex(l=>l.id===log.id);if(i>=0)S.logs[i]=log;else S.logs.push(log)}else putLog(log);toast(isNew?'Session logged. Nice work!':'Saved');closeSheet();break}
 case'wdel':if(demo)S.logs=S.logs.filter(l=>l.id!==ws.id);else delLog(ws.id);toast('Log deleted');closeSheet();break;
@@ -247,7 +251,7 @@ case'close-guide':$('#guide').classList.remove('on');stopAnim();break;
 case'copy':{S.tpl[planPh].s=clone(S.tpl[v].s).map(s=>({...s,id:uid()}));S.tpl[planPh].n=Math.max(planPh==='tap'?2:S.tpl[v].n,2);save();render();toast('Copied from '+PH[v][0]);break}
 case'preset':S.prog=clone(DEF_PROG);save();render();toast('Suggested numbers restored');break;
 case'cnew':openCustom();break;
-case'csave':{const n=$('#cn').value.trim();if(!n){toast('Give it a name');break}const role=$('#cr').value,e={id:'c'+uid(),n,c:$('#cc').value,eq:[...document.querySelectorAll('[data-ceq]:checked')].map(x=>x.dataset.ceq),ld:role==='main'?'bb':$('#cl').value,role,uni:$('#cu').checked?1:0,cust:1};if(role==='main'){e.base=$('#cb').value;e.r=parseFloat($('#crt').value)||1}if(role==='pow')e.rx=$('#crx').value.trim()||'3 × 5';S.custom.push(e);save();toast('Exercise added');closeSheet();break}
+case'csave':{const n=$('#cn').value.trim();if(!n){toast('Give it a name');break}const role=$('#cr').value,e={id:'c'+uid(),n,c:$('#cc').value,eq:[...document.querySelectorAll('[data-ceq]:checked')].map(x=>x.dataset.ceq),ld:role==='main'?'bb':role==='reps'?'none':$('#cl').value,role,uni:$('#cu').checked?1:0,cust:1};if(role==='main'){e.base=$('#cb').value;e.r=parseFloat($('#crt').value)||1}if(role==='pow')e.rx=$('#crx').value.trim()||'3 × 5';S.custom.push(e);save();toast('Exercise added');closeSheet();break}
 case'cdel':S.custom=S.custom.filter(e=>e.id!==v);save();render();break;
 case'export':doExport();break;
 case'syncnow':sync();toast('Syncing…');break;
@@ -261,7 +265,7 @@ case'demo-off':demo=false;store.demo=false;S=store.S;vw=clampW(nowWeek());render
 case'copytxt':{const t=$('#exp');t.select();navigator.clipboard?.writeText(t.value).then(()=>toast('Copied'),()=>toast('Select the text and copy it'));break}
 }});
 document.addEventListener('input',ev=>{const t=ev.target;
-if(t.dataset.i!==undefined&&ws){const v=parseFloat(t.value);if(t.dataset.i==='w')ws.wkg=v>0?v:null;else ws.items[+t.dataset.i].kg=v>0?v:null}
+if(t.dataset.i!==undefined&&ws){const v=parseFloat(t.value);if(t.dataset.i==='w')ws.wkg=v>0?v:null;else if(t.dataset.f==='reps'){const r=parseInt(t.value,10);ws.items[+t.dataset.i].reps=r>0?r:null}else ws.items[+t.dataset.i].kg=v>0?v:null}
 if(t.id==='pq'){pick.q=t.value;const pos=t.selectionStart;drawPicker();const n=$('#pq');n.focus();n.setSelectionRange(pos,pos)}
 if(t.id==='lguess')drawLadder();});
 document.addEventListener('change',ev=>{const t=ev.target;

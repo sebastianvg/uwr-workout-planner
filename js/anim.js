@@ -344,6 +344,11 @@ function wrap(ex, t, body) {
   return `<g opacity="${o.toFixed(2)}">${body}</g>`;
 }
 
+// Bodyweight versions reuse the weighted ones without the added load.
+X.pu = { ...X.wpu, prop: undefined };
+X.bdip = { ...X.dip, prop: undefined };
+X.pup = { ...X.plyo, fr: X.plyo.fr.slice(0, 3).map((f, i) => ({ ...f, d: [0.3, 0.9, 0.9][i] })) };
+
 export const hasAnim = id => !!X[id];
 
 // Mounts an animation into an <svg> element; returns a stop function.
