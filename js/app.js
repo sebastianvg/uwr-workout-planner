@@ -19,7 +19,7 @@ const realWeek=()=>Math.floor(Math.round((today()-D0)/864e5)/7);
 let S=store.S,demo=false,pendingImport=null;
 const save=()=>{if(!demo)saveSettings()};
 const L=()=>S.logs.filter(x=>!x.deleted),T=()=>S.tests.filter(x=>!x.deleted);
-let tab='today',vw=null,planPh=null,ws=null,pick=null,trendEx=null;
+let tab='today',vw=null,planPh=null,planWk=null,ws=null,pick=null,trendEx=null;
 const nowWeek=()=>demo?10:realWeek();
 const clampW=w=>Math.max(0,Math.min(18,w));
 if(vw===null)vw=clampW(nowWeek());
@@ -29,8 +29,14 @@ const ex=id=>EXS().find(e=>e.id===id);
 const P=w=>S.prog[w];
 const ratio=e=>S.ratios[e.id]??e.r??1;
 const rm=b=>{const t=T().filter(t=>t.lift===b).sort((a,b)=>a.date<b.date?-1:1);return t.length?t[t.length-1].kg:null};
-const nSess=w=>w===0?1:S.tpl[P(w).ph].n;
-const sessOf=w=>w===0?[]:S.tpl[P(w).ph].s.slice(0,nSess(w));
+// A week uses its own sessions if it has been changed, otherwise its phase plan.
+const ownWk=w=>(S.weeks||{})[w]||null;
+const planOf=w=>ownWk(w)||S.tpl[P(w).ph];
+const nSess=w=>w===0?1:planOf(w).n;
+const sessOf=w=>w===0?[]:planOf(w).s.slice(0,nSess(w));
+// The plan being edited in My plan: one week's own sessions, or the phase plan.
+const ED=()=>planWk&&ownWk(planWk)?ownWk(planWk):S.tpl[planPh];
+const copyPlan=src=>({n:src.n,s:clone(src.s)});
 const doneSids=w=>w===0?(T().some(t=>t.wk===0)?['test']:[]):[...new Set(L().filter(l=>l.wk===w).map(l=>l.sid))];
 const isReps=e=>e.role==='reps';
 // Coach-workout sessions hold any number of workouts (older plans stored just one in s.wod).
@@ -69,7 +75,7 @@ if(vw>0){const ses=sessOf(vw),done=doneSids(vw);
 h+=`<section class="sec"><div class="row" style="justify-content:space-between"><h2>This week's sessions</h2><span class="pill${done.length>=ses.length&&ses.length?' ok':''}">${Math.min(done.length,nSess(vw))} of ${nSess(vw)} done</span></div><div class="list" style="margin-top:12px">`;
 if(!S.tpl[p.ph].s.some(s=>wodsOf(s).length||s.items.length))h+=`<div class="card"><h3>Build your ${ph[0]} sessions</h3><p class="mute">Pick 3–4 exercises per session from what your gym has. The app fills in sets, reps and target weights for every week of this phase.</p><button class="btn pri" data-a="goplan" data-v="${p.ph}">Set up ${ph[0]}</button></div>`;
 else ses.forEach((s,i)=>{const d=done.includes(s.id),items=[...wodsOf(s).map(wodName),...s.items.map(id=>ex(id)?.n)].filter(Boolean).join(' · ')||'Nothing planned yet';h+=`<button class="sess${d?' done':''}" data-a="open" data-v="${s.id}"><span class="let">${'ABCD'[i]}</span><span><b>Session ${'ABCD'[i]}</b><span class="ex">${esc(items)}</span></span><span class="pill${d?' ok':''}">${d?'Done':'Start'}</span></button>`});
-h+=`</div></section>`}
+h+=`</div><button class="btn ghost" data-a="goweek" data-v="${vw}" style="margin-top:10px;width:100%">${ownWk(vw)?'Edit this week\'s sessions':'Change sessions for this week only'}</button></section>`}
 if(nowWeek()<0&&!demo){const tplOk=S.tpl.acc.s.some(s=>s.items.length||wodsOf(s).length);h+=`<section class="sec"><h2>Before 28 December</h2><ol class="steps"><li>Tick what your gym has in <a href="#" data-a="tab" data-v="more">Settings</a>, so you only see exercises you can do.</li><li>${tplOk?'✓ ':''}Build your Accumulation sessions in <a href="#" data-a="goplan" data-v="acc">My plan</a>.</li><li>Test your 1RMs in week 0. Week 1 targets come from them.</li></ol><p class="mute small">Want to see how it looks mid-season first? <a href="#" data-a="demo-on">Try demo data</a>.</p></section>`}
 h+=`</div>`;$('#view').innerHTML=h;
 }
@@ -110,31 +116,31 @@ function drawLadder(){const g=parseFloat($('#lguess')?.value);const o=$('#ladout
 /* ---------- Plan ---------- */
 function renderPlan(){
 if(!planPh)planPh=P(clampW(nowWeek())).ph==='test'?'acc':P(clampW(nowWeek())).ph;
-const T=S.tpl[planPh],wks=S.prog.filter(p=>p.ph===planPh);
-let h=`<div class="wrap"><section class="sec"><h2 style="font-size:36px">My plan</h2><p class="mute" style="margin:6px 0 14px">One template per phase. Reps and weights change week to week on their own.</p><div class="tabs">${PHASES.map(p=>`<button data-a="pph" data-v="${p}" aria-pressed="${p===planPh}">${PH[p][0]}</button>`).join('')}</div></section>
+const wks=S.prog.filter(p=>p.ph===planPh);if(planWk&&!wks.some(p=>p.w===planWk))planWk=null;const T=ED(),wk0=planWk||wks[0].w;
+let h=`<div class="wrap"><section class="sec"><h2 style="font-size:36px">My plan</h2><p class="mute" style="margin:6px 0 14px">One plan per phase, used every week. Change any single week if you need to. Reps and weights change week to week on their own.</p><div class="tabs">${PHASES.map(p=>`<button data-a="pph" data-v="${p}" aria-pressed="${p===planPh}">${PH[p][0]}</button>`).join('')}</div></section>
 <section class="card" style="border-left:6px solid ${PH[planPh][1]}"><h3>${PH[planPh][0]} · weeks ${wks[0].w}–${wks[wks.length-1].w}</h3><p class="mute small" style="margin:6px 0 10px">${PH_INFO[planPh]}</p><div class="scroll"><table class="tbl"><thead><tr><th>Wk</th><th>Focus</th><th>Sets × reps</th><th>%</th></tr></thead><tbody>${wks.map(p=>`<tr><td>${p.w}</td><td style="white-space:normal">${esc(p.obj)}</td><td>${p.s} × ${p.r}</td><td>${p.p}</td></tr>`).join('')}</tbody></table></div><p class="small mute" style="margin:8px 0 0">Change these numbers in Settings.</p></section>
-<section class="sec"><div class="row" style="justify-content:space-between"><h3>Sessions per week</h3><div class="seg">${[2,3,4].map(n=>`<button data-a="pn" data-v="${n}" aria-pressed="${T.n===n}">${n}</button>`).join('')}</div></div>
+<section class="sec"><div class="tabs wkt" role="group" aria-label="Which weeks to edit"><button data-a="pwk" data-v="" aria-pressed="${!planWk}">All weeks</button>${wks.map(p=>`<button data-a="pwk" data-v="${p.w}" aria-pressed="${planWk===p.w}">Wk ${p.w}${ownWk(p.w)?' ✎':''}</button>`).join('')}</div>${(()=>{if(!planWk){const own=wks.filter(p=>ownWk(p.w)).map(p=>p.w);return `<p class="small mute" style="margin:8px 0 0">${own.length?`Used by every ${PH[planPh][0]} week except ${own.length>1?'weeks':'week'} ${own.join(', ')} (changed, marked ✎).`:`Used by every ${PH[planPh][0]} week.`}</p>`}const prev=planWk-1>=1?planWk-1:null,cp=prev?`<button class="btn ghost" data-a="wkprev">Copy week ${prev}</button>`:'';return ownWk(planWk)?`<div class="card" style="margin-top:10px"><p style="margin:0 0 8px"><b>Week ${planWk} has its own sessions.</b> Changes here only affect week ${planWk}.</p><div class="row" style="gap:8px;flex-wrap:wrap">${cp}<button class="btn ghost" data-a="wkreset">Use the ${PH[planPh][0]} plan again</button></div></div>`:`<div class="card" style="margin-top:10px"><p style="margin:0 0 8px">Week ${planWk} follows the ${PH[planPh][0]} plan.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn pri" data-a="wkown">Change week ${planWk} only</button>${cp}</div></div>`})()}</section>`;if(!planWk||ownWk(planWk)){h+=`<section class="sec"><div class="row" style="justify-content:space-between"><h3>Sessions per week</h3><div class="seg">${[2,3,4].map(n=>`<button data-a="pn" data-v="${n}" aria-pressed="${T.n===n}">${n}</button>`).join('')}</div></div>
 <p class="small mute">Coach: 3–4 exercises per session, mixing upper and lower body (2 + 2 or 2 + 1), plus some core.</p>`;
-const others=PHASES.filter(p=>p!==planPh&&S.tpl[p].s.some(s=>s.items.length||s.kind==='wod'));
-if(others.length)h+=`<div class="row small" style="margin-bottom:10px"><span class="mute">Copy sessions from</span>${others.map(p=>`<button class="btn ghost" data-a="copy" data-v="${p}">${PH[p][0]}</button>`).join('')}</div>`;
+const others=PHASES.filter(p=>p!==planPh&&S.tpl[p].s.some(s=>s.items.length||wodsOf(s).length));
+if(others.length&&!planWk)h+=`<div class="row small" style="margin-bottom:10px"><span class="mute">Copy sessions from</span>${others.map(p=>`<button class="btn ghost" data-a="copy" data-v="${p}">${PH[p][0]}</button>`).join('')}</div>`;
 {let grew=false;while(T.s.length<T.n){T.s.push({id:uid(),kind:'ex',items:[],wod:null});grew=true}if(grew)save();}
 h+=`<div class="list">`;
 T.s.slice(0,T.n).forEach((s,i)=>{const cnt={lo:0,up:0,co:0,pw:0};s.items.forEach(id=>{const e=ex(id);if(e)cnt[e.c]++});
 h+=`<div class="card"><div class="row" style="justify-content:space-between"><h3>Session ${'ABCD'[i]}</h3></div>`;
 {h+=`<h4 style="margin:10px 0 2px">Coach workouts</h4>`;const groups=[...new Set(WODS.map(w=>w.g))],ids=wodsOf(s);h+=ids.map((id,j)=>{const w=WODS.find(x=>x.id===id);return w?`<div class="item" style="align-items:flex-start"><span><b>${j+1}. ${esc(w.n)}</b><br><span class="small mute">${esc(w.d)}</span></span><button class="ibtn" data-a="wodrm" data-v="${s.id}" data-j="${j}" aria-label="Remove ${esc(w.n)}">✕</button></div>`:''}).join('')+`<select data-wod="${s.id}" style="width:100%;margin:8px 0 6px" aria-label="Add a coach workout"><option value="">${ids.length?'+ Add another coach workout…':'+ Add a coach workout…'}</option>${groups.map(g=>`<optgroup label="${g}">${WODS.filter(w=>w.g===g).map(w=>`<option value="${w.id}">${esc(w.n)}${ids.includes(w.id)?' ✓':''}</option>`).join('')}</optgroup>`).join('')}</select>`}
 {h+=`<h4 style="margin:14px 0 2px">Exercises</h4>`;}{h+=`<p class="small mute" style="margin:6px 0">${Object.entries(cnt).filter(c=>c[1]).map(c=>c[1]+' '+CAT[c[0]].toLowerCase()).join(' · ')||'No exercises yet'}</p><div>`;
-s.items.forEach((id,k)=>{const e=ex(id);if(!e)return;h+=`<div class="item"><span><b>${esc(e.n)}</b>${CUES[e.id]?` <button class="ibtn info" data-a="guide" data-v="${e.id}" aria-label="How to do ${esc(e.n)}" style="width:28px;height:28px;font-size:13px">?</button>`:''}<br><span class="small mute">${esc(rxText(e,wks[0].w))}${LD[e.ld]?' · '+LD[e.ld]:''}</span></span><span class="row" style="gap:4px"><button class="ibtn" data-a="mv" data-v="${s.id}" data-k="${k}" data-d="-1" aria-label="Move up">↑</button><button class="ibtn" data-a="mv" data-v="${s.id}" data-k="${k}" data-d="1" aria-label="Move down">↓</button><button class="ibtn" data-a="rm" data-v="${s.id}" data-k="${k}" aria-label="Remove">✕</button></span></div>`});
+s.items.forEach((id,k)=>{const e=ex(id);if(!e)return;h+=`<div class="item"><span><b>${esc(e.n)}</b>${CUES[e.id]?` <button class="ibtn info" data-a="guide" data-v="${e.id}" aria-label="How to do ${esc(e.n)}" style="width:28px;height:28px;font-size:13px">?</button>`:''}<br><span class="small mute">${esc(rxText(e,wk0))}${LD[e.ld]?' · '+LD[e.ld]:''}</span></span><span class="row" style="gap:4px"><button class="ibtn" data-a="mv" data-v="${s.id}" data-k="${k}" data-d="-1" aria-label="Move up">↑</button><button class="ibtn" data-a="mv" data-v="${s.id}" data-k="${k}" data-d="1" aria-label="Move down">↓</button><button class="ibtn" data-a="rm" data-v="${s.id}" data-k="${k}" aria-label="Remove">✕</button></span></div>`});
 h+=`</div><button class="btn ghost" data-a="add" data-v="${s.id}" style="margin-top:8px;width:100%">+ Add exercise</button>`}
 h+=`</div>`});
-h+=`</div></section></div>`;$('#view').innerHTML=h;
+h+=`</div></section>`}h+=`</div>`;$('#view').innerHTML=h;
 }
 function openPicker(sid){pick=pick&&pick.sid===sid?pick:{sid,cat:'all',gym:true,q:''};drawPicker()}
 function drawPicker(){
-const s=S.tpl[planPh].s.find(x=>x.id===pick.sid);const q=pick.q.toLowerCase();
+const s=ED().s.find(x=>x.id===pick.sid);const q=pick.q.toLowerCase();
 const list=EXS().filter(e=>(pick.cat==='all'||e.c===pick.cat)&&(!pick.gym||e.eq.every(x=>S.equip.includes(x)))&&(!q||e.n.toLowerCase().includes(q)));
 let h=`<div class="shead"><h2>Add exercise</h2><button class="ibtn" data-a="close-pick" aria-label="Close">✕</button></div><input id="pq" type="text" placeholder="Search" value="${esc(pick.q)}" style="width:100%" aria-label="Search exercises"><div class="tabs" style="margin:10px 0">${[['all','All'],...Object.entries(CAT)].map(c=>`<button data-a="pcat" data-v="${c[0]}" aria-pressed="${pick.cat===c[0]}">${c[1]}</button>`).join('')}</div><label class="chk small"><input type="checkbox" id="pgym" ${pick.gym?'checked':''}> Only what my gym has</label><div class="pickl">`;
 h+=list.map(e=>`<div class="prow"><button data-a="pickx" data-v="${e.id}" ${s.items.includes(e.id)?'disabled':''}><span><b>${esc(e.n)}</b><br><span class="small mute">${CAT[e.c]}${e.role==='main'?' · % of 1RM':''}${e.eq.length?' · '+e.eq.map(x=>EQ.find(q=>q[0]===x)[1].split(' ')[0].toLowerCase()).join(', '):' · no equipment'}</span></span>${s.items.includes(e.id)?'<span class="tag" style="color:var(--ok);border-color:var(--ok)">Added ✓</span>':e.coach?'<span class="tag coach">Coach</span>':e.cust?'<span class="tag">Mine</span>':''}</button>${CUES[e.id]?`<button class="ibtn info" data-a="guide" data-v="${e.id}" aria-label="How to do ${esc(e.n)}">?</button>`:''}</div>`).join('')||'<p class="mute">Nothing matches. Untick "Only what my gym has" or add your own exercise in Settings.</p>';
-const si=S.tpl[planPh].s.findIndex(x=>x.id===pick.sid),n=s.items.length;
+const si=ED().s.findIndex(x=>x.id===pick.sid),n=s.items.length;
 h+=`</div><div class="pfoot"><span><b>${n}</b> exercise${n===1?'':'s'} in Session ${'ABCD'[si]||''}<span class="small mute"> · ${n<3?'aim for 3–4':n>4?'that\'s a lot':'good'}</span></span><button class="btn pri" data-a="close-pick">Done</button></div>`;
 openSheet(h);
 }
@@ -193,7 +199,7 @@ let h=`<div class="wrap"><section class="sec"><h2 style="font-size:36px">Setting
 <section class="sec"><h3>My gym has</h3><p class="small mute" style="margin:4px 0">The exercise picker only shows what you can do.</p>${EQ.map(e=>`<label class="chk"><input type="checkbox" data-eq="${e[0]}" ${S.equip.includes(e[0])?'checked':''}> ${e[1]}</label>`).join('')}</section>
 <section class="sec"><h3>1RM tests</h3><div style="margin-top:6px">${T().length?T().sort((a,b)=>a.date<b.date?1:-1).map(t=>`<div class="item"><span><b>${LIFTS.find(l=>l[0]===t.lift)[1]}</b> ${t.kg} kg<br><span class="small mute">Week ${t.wk} · ${fd(pd(t.date))}</span></span><button class="ibtn" data-a="tdel" data-v="${t.id}" aria-label="Delete test">✕</button></div>`).join(''):'<p class="mute">No tests yet.</p>'}</div><button class="btn ghost" data-a="test" style="margin-top:8px">Log a test now</button></section>
 <section class="sec"><h3>Week-by-week numbers</h3><p class="small mute" style="margin:4px 0 8px">Every exercise uses the week's Sets × Reps at the % of your max.</p><div class="scroll"><table class="tbl"><thead><tr><th>Wk</th><th>Phase</th><th>Sets</th><th>Reps</th><th>%</th></tr></thead><tbody>${S.prog.filter(p=>p.w>0).map(p=>`<tr><td>${p.w}</td><td>${PH[p.ph][0].slice(0,6)}.</td>${['s','r','p'].map(f=>`<td><input type="number" inputmode="decimal" data-pw="${p.w}" data-pf="${f}" value="${esc(p[f])}" aria-label="Week ${p.w} ${f}"></td>`).join('')}</tr>`).join('')}</tbody></table></div><button class="btn ghost" data-a="preset" style="margin-top:8px">Reset to suggested numbers</button></section>
-<section class="sec"><h3>My max for other exercises</h3><p class="small mute" style="margin:4px 0 8px">For exercises without a 1RM test. Enter the most you have lifted for it, and the app works out each week's weight from the %. Leave empty to just enter weights yourself.</p>${(()=>{const ids=[...new Set(Object.values(S.tpl).flatMap(t=>t.s.flatMap(s=>s.items)))].map(ex).filter(e=>e&&weighted(e)&&!(e.role==='main'&&e.base));return ids.length?ids.map(e=>`<div class="item"><span>${esc(e.n)}${e.uni?' <span class="small mute">per side</span>':''}</span><span class="kg"><input type="number" inputmode="decimal" step="0.5" min="0" style="width:80px" data-max="${e.id}" value="${myMax(e.id)??''}" aria-label="${esc(e.n)} max in kg"> <span class="small mute">kg</span></span></div>`).join(''):'<p class="small mute">Add exercises to your plan first.</p>'})()}</section>
+<section class="sec"><h3>My max for other exercises</h3><p class="small mute" style="margin:4px 0 8px">For exercises without a 1RM test. Enter the most you have lifted for it, and the app works out each week's weight from the %. Leave empty to just enter weights yourself.</p>${(()=>{const ids=[...new Set([...Object.values(S.tpl),...Object.values(S.weeks||{})].flatMap(t=>t.s.flatMap(s=>s.items)))].map(ex).filter(e=>e&&weighted(e)&&!(e.role==='main'&&e.base));return ids.length?ids.map(e=>`<div class="item"><span>${esc(e.n)}${e.uni?' <span class="small mute">per side</span>':''}</span><span class="kg"><input type="number" inputmode="decimal" step="0.5" min="0" style="width:80px" data-max="${e.id}" value="${myMax(e.id)??''}" aria-label="${esc(e.n)} max in kg"> <span class="small mute">kg</span></span></div>`).join(''):'<p class="small mute">Add exercises to your plan first.</p>'})()}</section>
 <section class="sec"><h3>Variation ratios</h3><p class="small mute" style="margin:4px 0 8px">Rough rules to get a target from a tested lift. Adjust them to you.</p>${EXS().filter(e=>e.role==='main'&&e.id!==e.base).map(e=>`<div class="item"><span>${esc(e.n)} <span class="small mute">× ${LIFTS.find(l=>l[0]===e.base)[1]} 1RM</span></span><input type="number" inputmode="decimal" step="0.05" data-ratio="${e.id}" value="${ratio(e)}" style="width:5.5em" aria-label="${esc(e.n)} ratio"></div>`).join('')}</section>
 <section class="sec"><h3>My own exercises</h3>${S.custom.map(e=>`<div class="item"><span><b>${esc(e.n)}</b><br><span class="small mute">${CAT[e.c]} · ${e.role==='main'?'% of 1RM':e.role==='acc'?'% of my max':'tick only'}</span></span><button class="ibtn" data-a="cdel" data-v="${e.id}" aria-label="Delete exercise">✕</button></div>`).join('')}<button class="btn ghost" data-a="cnew" style="margin-top:8px">+ Add an exercise</button></section>
 <section class="sec"><h3>Backup</h3><p class="small mute" style="margin:4px 0 8px">${store.user?'Your data is backed up to your account. A file backup is optional.':'Without signing in, your data lives only in this browser. Export a backup now and then.'} To move data from the old version of the app, export it there and import it here.</p><div class="row"><button class="btn pri" data-a="export">Export backup</button><label class="btn" style="display:inline-flex;align-items:center">Import backup<input type="file" id="imp" accept=".json,application/json" hidden></label></div></section>
@@ -225,11 +231,11 @@ return d}
 function render(){document.querySelectorAll('.tabbar button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===tab?'page':'false'));$('#demo').hidden=!demo;
 ({today:renderToday,plan:renderPlan,prog:renderProgress,more:renderMore})[tab]()}
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,v=b.dataset.v;if(b.tagName==='A')ev.preventDefault();
-const sesById=id=>S.tpl[planPh].s.find(s=>s.id===id);
+const sesById=id=>ED().s.find(s=>s.id===id);
 switch(a){
 case'tab':tab=v;scrollTo(0,0);render();break;
 case'wk':vw=clampW(+v);render();break;
-case'goplan':planPh=v;tab='plan';scrollTo(0,0);render();break;
+case'goplan':planPh=v;planWk=null;tab='plan';scrollTo(0,0);render();break;
 case'open':openWorkout(v);break;
 case'test':openTest();break;
 case'close':closeSheet();break;
@@ -239,8 +245,13 @@ case'wsave':{const{isNew,kind,...log}=ws;if(demo){const i=S.logs.findIndex(l=>l.
 case'wdel':if(demo)S.logs=S.logs.filter(l=>l.id!==ws.id);else delLog(ws.id);toast('Log deleted');closeSheet();break;
 case'tsave':{const date=$('#tdate').value||ymd(today());let n=0;LIFTS.forEach(l=>{const kg=parseFloat($('#t_'+l[0]).value);if(kg>0){const old=T().find(t=>t.wk===testW&&t.lift===l[0]);const row={id:old?old.id:undefined,lift:l[0],kg,wk:testW,date};if(demo){S.tests=S.tests.filter(t=>t!==old);S.tests.push({...row,id:uid()})}else putTest(row);n++}});toast(n+' lifts saved');closeSheet();break}
 case'tdel':if(demo)S.tests=S.tests.filter(t=>t.id!==v);else delTest(v);render();break;
-case'pph':planPh=v;render();break;
-case'pn':S.tpl[planPh].n=+v;save();render();break;
+case'pph':planPh=v;planWk=null;render();break;
+case'pwk':planWk=v?+v:null;render();break;
+case'goweek':planWk=+v;planPh=P(+v).ph;tab='plan';scrollTo(0,0);render();break;
+case'wkown':S.weeks=S.weeks||{};S.weeks[planWk]=copyPlan(S.tpl[planPh]);save();render();toast(`Week ${planWk} now has its own sessions`);break;
+case'wkprev':S.weeks=S.weeks||{};S.weeks[planWk]=copyPlan(planOf(planWk-1));save();render();toast(`Copied week ${planWk-1} into week ${planWk}`);break;
+case'wkreset':delete S.weeks[planWk];save();render();toast(`Week ${planWk} uses the ${PH[planPh][0]} plan again`);break;
+case'pn':ED().n=+v;save();render();break;
 case'wodrm':{const s=sesById(v);const ids=wodsOf(s);ids.splice(+b.dataset.j,1);s.wods=ids;delete s.wod;save();render();break}
 case'kind':sesById(v).kind=b.dataset.k;save();render();break;
 case'mv':{const s=sesById(v),k=+b.dataset.k,j=k+(+b.dataset.d);if(j<0||j>=s.items.length)break;[s.items[k],s.items[j]]=[s.items[j],s.items[k]];save();render();break}
@@ -273,7 +284,7 @@ if(t.id==='pq'){pick.q=t.value;const pos=t.selectionStart;drawPicker();const n=$
 if(t.id==='lguess')drawLadder();});
 document.addEventListener('change',ev=>{const t=ev.target;
 if(t.dataset.eq){const id=t.dataset.eq;S.equip=t.checked?[...new Set([...S.equip,id])]:S.equip.filter(x=>x!==id);save()}
-if(t.dataset.wod){const s=S.tpl[planPh].s.find(s=>s.id===t.dataset.wod);if(t.value){s.wods=[...wodsOf(s),t.value];delete s.wod;save()}render()}
+if(t.dataset.wod){const s=ED().s.find(s=>s.id===t.dataset.wod);if(t.value){s.wods=[...wodsOf(s),t.value];delete s.wod;save()}render()}
 if(t.dataset.pw){const p=S.prog[+t.dataset.pw],f=t.dataset.pf;p[f]=parseFloat(t.value)||0;save()}
 if(t.dataset.max){const v=parseFloat(t.value);S.maxes=S.maxes||{};if(v>0)S.maxes[t.dataset.max]=v;else delete S.maxes[t.dataset.max];save()}
 if(t.dataset.ratio){const v=parseFloat(t.value);if(v>0){S.ratios[t.dataset.ratio]=v;save()}}

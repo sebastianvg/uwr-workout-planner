@@ -15,10 +15,11 @@ export const fresh = () => ({
   v: 2, owner: null, settingsUpdatedAt: null,
   equip: EQ.map(e => e[0]), prog: JSON.parse(JSON.stringify(DEF_PROG)), ratios: {}, maxes: {}, custom: [],
   tpl: { acc: { n: 4, s: [] }, trf: { n: 4, s: [] }, rea: { n: 4, s: [] }, tap: { n: 2, s: [] } },
+  weeks: {}, // week number -> its own sessions; weeks not listed use their phase plan
   tests: [], logs: [], outbox: [], cursor: {}, lastSync: null,
 });
 
-const SETTINGS_FIELDS = ['equip', 'prog', 'ratios', 'maxes', 'custom', 'tpl'];
+const SETTINGS_FIELDS = ['equip', 'prog', 'ratios', 'maxes', 'custom', 'tpl', 'weeks'];
 
 // Upgrade data from the first version (artifact) to this one.
 function upgrade(s) {
