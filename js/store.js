@@ -19,7 +19,7 @@ export const fresh = () => ({
   tests: [], logs: [], outbox: [], cursor: {}, lastSync: null,
 });
 
-const SETTINGS_FIELDS = ['equip', 'prog', 'ratios', 'maxes', 'custom', 'tpl', 'weeks'];
+const SETTINGS_FIELDS = ['equip', 'prog', 'ratios', 'maxes', 'custom', 'tpl', 'weeks', 'coachFrom'];
 
 // Upgrade data from the first version (artifact) to this one.
 function upgrade(s) {
